@@ -3649,11 +3649,6 @@ static void reset(struct vdec_s *vdec)
 
 	cancel_work_sync(&hw->work);
 
-	if (hw->stat & STAT_VDEC_RUN) {
-		amvdec_stop();
-		hw->stat &= ~STAT_VDEC_RUN;
-	}
-
 	if (hw->stat & STAT_TIMER_ARM) {
 		del_timer_sync(&hw->check_timer);
 		hw->stat &= ~STAT_TIMER_ARM;

@@ -9924,6 +9924,10 @@ static void avs3_work_implement(struct AVS3Decoder_s *dec)
 	else
 		amhevc_stop();
 
+	if (dec->stat & STAT_VDEC_RUN) {
+		dec->stat &= ~STAT_VDEC_RUN;
+	}
+
 	if (dec->stat & STAT_TIMER_ARM) {
 		del_timer_sync(&dec->timer);
 		dec->stat &= ~STAT_TIMER_ARM;
@@ -10891,10 +10895,6 @@ static void reset(struct vdec_s *vdec)
 	int i;
 	dec->reset_flag = true;
 	cancel_work_sync(&dec->work);
-	if (dec->stat & STAT_VDEC_RUN) {
-		amhevc_stop();
-		dec->stat &= ~STAT_VDEC_RUN;
-	}
 
 	if (dec->stat & STAT_TIMER_ARM) {
 		del_timer_sync(&dec->timer);

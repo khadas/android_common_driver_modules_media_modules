@@ -1507,11 +1507,6 @@ static void reset(struct vdec_s *vdec)
 
 	vc1_print(DECODE_ID(hw), 0, "vc1_v4l: reset in\n");
 
-	if (hw->stat & STAT_VDEC_RUN) {
-		amvdec_stop();
-		hw->stat &= ~STAT_VDEC_RUN;
-	}
-
 	cancel_work_sync(&hw->work);
 	cancel_work_sync(&hw->timeout_work);
 	reset_process_time(hw);

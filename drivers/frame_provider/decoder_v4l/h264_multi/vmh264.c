@@ -11095,6 +11095,8 @@ static int vh264_stop(struct vdec_h264_hw_s *hw)
 {
 	if (hw->stat & STAT_VDEC_RUN) {
 		amvdec_stop();
+		if (hw->mmu_enable && !is_vdec_hevc_combine())
+			amhevc_stop();
 		hw->stat &= ~STAT_VDEC_RUN;
 	}
 #ifdef VDEC_DW
@@ -13249,6 +13251,10 @@ result_done:
 		release_cur_decoding_buf(hw);
 	}
 
+	if (hw->stat & STAT_VDEC_RUN) {
+		hw->stat &= ~STAT_VDEC_RUN;
+	}
+	/*disable mbox interrupt */
 	WRITE_VREG(ASSIST_MBOX1_MASK, 0);
 	del_timer_sync(&hw->check_timer);
 	hw->stat &= ~STAT_TIMER_ARM;
@@ -13995,12 +14001,6 @@ static void reset(struct vdec_s *vdec)
 
 	cancel_work_sync(&hw->work);
 	cancel_work_sync(&hw->notify_work);
-	if (hw->stat & STAT_VDEC_RUN) {
-		amvdec_stop();
-		if (hw->mmu_enable && !is_vdec_hevc_combine())
-			amhevc_stop();
-		hw->stat &= ~STAT_VDEC_RUN;
-	}
 
 	if (hw->stat & STAT_TIMER_ARM) {
 		del_timer_sync(&hw->check_timer);

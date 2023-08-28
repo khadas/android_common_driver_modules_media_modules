@@ -7832,6 +7832,10 @@ static void avs2_work_implement(struct AVS2Decoder_s *dec)
 		}
 	}
 
+	if (dec->stat & STAT_VDEC_RUN) {
+		dec->stat &= ~STAT_VDEC_RUN;
+	}
+
 	if (dec->stat & STAT_TIMER_ARM) {
 		del_timer_sync(&dec->timer);
 		dec->stat &= ~STAT_TIMER_ARM;
@@ -8613,11 +8617,6 @@ static void reset(struct vdec_s *vdec)
 	struct aml_vcodec_ctx *ctx = dec->v4l2_ctx;
 
 	cancel_work_sync(&dec->work);
-
-	if (dec->stat & STAT_VDEC_RUN) {
-		amhevc_stop();
-		dec->stat &= ~STAT_VDEC_RUN;
-	}
 
 	if (dec->stat & STAT_TIMER_ARM) {
 		del_timer_sync(&dec->timer);

@@ -11269,10 +11269,6 @@ static void reset(struct vdec_s *vdec)
 
 	cancel_work_sync(&hevc->work);
 	cancel_work_sync(&hevc->notify_work);
-	if (hevc->stat & STAT_VDEC_RUN) {
-		amhevc_stop();
-		hevc->stat &= ~STAT_VDEC_RUN;
-	}
 
 	if (hevc->stat & STAT_TIMER_ARM) {
 		del_timer_sync(&hevc->timer);

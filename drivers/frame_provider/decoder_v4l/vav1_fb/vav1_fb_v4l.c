@@ -12620,16 +12620,6 @@ static void reset(struct vdec_s *vdec)
 	cancel_work_sync(&hw->work);
 	cancel_work_sync(&hw->set_clk_work);
 
-	if (hw->stat & STAT_VDEC_RUN) {
-#ifdef NEW_FB_CODE
-		if (hw->front_back_mode == 1)
-			amhevc_stop_f();
-		else
-#endif
-			amhevc_stop();
-		hw->stat &= ~STAT_VDEC_RUN;
-	}
-
 	if (hw->stat & STAT_TIMER_ARM) {
 		del_timer_sync(&hw->timer);
 		hw->stat &= ~STAT_TIMER_ARM;

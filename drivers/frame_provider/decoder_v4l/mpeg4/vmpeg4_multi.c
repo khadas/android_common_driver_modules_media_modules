@@ -3446,11 +3446,6 @@ static void reset(struct vdec_s *vdec)
 		(struct vdec_mpeg4_hw_s *)vdec->private;
 	int i;
 
-	if (hw->stat & STAT_VDEC_RUN) {
-		amvdec_stop();
-		hw->stat &= ~STAT_VDEC_RUN;
-	}
-
 	hw->dec_result = DEC_RESULT_NONE;
 	cancel_work_sync(&hw->work);
 	reset_process_time(hw);

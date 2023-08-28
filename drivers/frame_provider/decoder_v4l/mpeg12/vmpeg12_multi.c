@@ -5022,11 +5022,6 @@ static void reset(struct vdec_s *vdec)
 		(struct vdec_mpeg12_hw_s *)vdec->private;
 	int i;
 
-	if (hw->stat & STAT_VDEC_RUN) {
-		amvdec_stop();
-		hw->stat &= ~STAT_VDEC_RUN;
-	}
-
 	cancel_work_sync(&hw->work);
 	cancel_work_sync(&hw->timeout_work);
 	cancel_work_sync(&hw->notify_work);

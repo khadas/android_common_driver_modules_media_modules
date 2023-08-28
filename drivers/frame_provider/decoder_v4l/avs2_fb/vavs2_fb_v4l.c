@@ -8996,6 +8996,10 @@ static void avs2_work_implement(struct AVS2Decoder_s *dec)
 		}
 	}
 
+	if (dec->stat & STAT_VDEC_RUN) {
+		dec->stat &= ~STAT_VDEC_RUN;
+	}
+
 	if (dec->stat & STAT_TIMER_ARM) {
 		del_timer_sync(&dec->timer);
 		dec->stat &= ~STAT_TIMER_ARM;
@@ -10062,11 +10066,6 @@ static void reset(struct vdec_s *vdec)
 	struct AVS2Decoder_s *dec = (struct AVS2Decoder_s *)vdec->private;
 
 	cancel_work_sync(&dec->work);
-
-	if (dec->stat & STAT_VDEC_RUN) {
-		amhevc_stop();
-		dec->stat &= ~STAT_VDEC_RUN;
-	}
 
 	if (dec->stat & STAT_TIMER_ARM) {
 		del_timer_sync(&dec->timer);
