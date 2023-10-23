@@ -1039,6 +1039,8 @@ struct vdec_h264_hw_s {
 	u32 status_report_count;
 	u32 multi_frame_in_run;
 	enum FenceModeBufStatus fence_mode_buf_status;
+	int overscan_info_present_flag;
+	int overscan_appropriate_flag;
 };
 
 #define TIMEOUT_INIT 0
@@ -8552,6 +8554,7 @@ static irqreturn_t vh264_isr_thread_fn(struct vdec_s *vdec, int irq)
 		int slice_header_process_status = 0;
 		int I_flag;
 		int frame_num_gap = 0;
+		int overscan_info_present_appropriate_flag = 0;
 		/*unsigned char is_idr;*/
 		unsigned short *p = (unsigned short *)hw->lmem_addr;
 		unsigned mb_width = hw->seq_info2 & 0xff;
@@ -8777,6 +8780,12 @@ static irqreturn_t vh264_isr_thread_fn(struct vdec_s *vdec, int irq)
 					((video_signal & 0xffff) << 8) |
 					((video_signal & 0xff0000) >> 16) |
 					((video_signal & 0x3f000000));
+
+		overscan_info_present_appropriate_flag = p_H264_Dpb->dpb_param.l.data[OVERSCAN_INFO_PRESENT_APPROPRIATE_FLAG];
+		if (overscan_info_present_appropriate_flag & OVERSCAN_INFO_ENABLE) {
+			hw->overscan_info_present_flag = (overscan_info_present_appropriate_flag & OVERSCAN_INFO_PRESENT) >> 1;
+			hw->overscan_appropriate_flag = overscan_info_present_appropriate_flag & OVERSCAN_APPROPRIATE;
+		}
 
 		/* When the matrix_coefficients, transfer_characteristics and colour_primaries
 		 * syntax elements are absent, their values shall be presumed to be equal to 2
@@ -9991,7 +10000,6 @@ static int dec_status(struct vdec_s *vdec, struct vdec_info *vstatus)
 			DISP_RATIO_ASPECT_RATIO_MAX);
 	vstatus->ratio_control =
 		ar << DISP_RATIO_ASPECT_RATIO_BIT;
-
 	vstatus->error_frame_count = hw->gvs.error_frame_count;
 	vstatus->drop_frame_count = hw->gvs.drop_frame_count;
 	vstatus->frame_count = decode_frame_count[DECODE_ID(hw)];
