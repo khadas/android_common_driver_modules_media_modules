@@ -122,6 +122,7 @@ MODULE_IMPORT_NS(DMA_BUF);
 #define AML_V4L2_SET_OUTPUTMODES (V4L2_CID_USER_AMLOGIC_BASE + 19)
 #define AML_V4L2_GET_OUTPUTMODES  (V4L2_CID_USER_AMLOGIC_BASE + 20)
 #define AML_V4L2_GET_DI_POST_SUPPORT (V4L2_CID_USER_AMLOGIC_BASE + 21)
+#define AML_V4L2_SET_SYNCID (V4L2_CID_USER_AMLOGIC_BASE + 22)
 
 #define V4L2_EVENT_PRIVATE_EXT_VSC_BASE (V4L2_EVENT_PRIVATE_START + 0x2000)
 #define V4L2_EVENT_PRIVATE_EXT_VSC_EVENT (V4L2_EVENT_PRIVATE_EXT_VSC_BASE + 1)
@@ -918,6 +919,7 @@ void aml_buf_configure_update(struct aml_vcodec_ctx *ctx)
 	config.vpp_work_mode	= ctx->enable_di_post ? VPP_WORK_MODE_DI_POST :
 						VPP_WORK_MODE_DI_M2M;
 	config.priority		= ctx->priority;
+	config.syncid		= ctx->syncid;
 
 	if (config.enable_fbc && ctx->update_comp_info)
 		ctx->update_comp_info(ctx, ctx->ada_ctx->vdec->private);
@@ -997,6 +999,7 @@ void aml_vdec_pic_info_update(struct aml_vcodec_ctx *ctx)
 	config.vpp_work_mode	= ctx->enable_di_post ? VPP_WORK_MODE_DI_POST :
 						VPP_WORK_MODE_DI_M2M;
 	config.priority		= ctx->priority;
+	config.syncid		= ctx->syncid;
 
 	aml_buf_configure(&ctx->bm, &config);
 
@@ -1230,10 +1233,11 @@ static void post_frame_to_upper(struct aml_vcodec_ctx *ctx,
 		VFRAME_FLAG_GAME_MODE : 0;
 
 	vf->priority = ctx->priority;
+	vf->syncid = ctx->syncid;
 
 	v4l_dbg(ctx, V4L_DEBUG_CODEC_OUTPUT,
 		"OUT_BUFF (%s, st:%d, seq:%d, idx:%d) vb:(%d, %px), vf:(%d, %px), ts:%llu, flag: 0x%x "
-		"Y:(%lx, %u) C/U:(%lx, %u) V:(%lx, %u) bitdepth(%x), priority(%u) duration(%u)\n",
+		"Y:(%lx, %u) C/U:(%lx, %u) V:(%lx, %u) bitdepth(%x), priority(%u) duration(%u), syncid:%d\n",
 		ctx->ada_ctx->frm_name, aml_buf->state, ctx->out_buff_cnt, aml_buf->index,
 		vb2_buf->index, vb2_buf,
 		vf->index & 0xff, vf,
@@ -1244,7 +1248,8 @@ static void post_frame_to_upper(struct aml_vcodec_ctx *ctx,
 		planes[2].addr, planes[2].length,
 		vf->bitdepth,
 		vf->priority,
-		vf->duration);
+		vf->duration,
+		vf->syncid);
 
 	if (!ctx->out_buff_cnt) {
 		PR_PIPE_KPI_INFO("TP_V4L2_CapBuf_First_Finish", ctx->id, MAIN_INFO,
@@ -5696,6 +5701,7 @@ static void vb2ops_vdec_buf_queue(struct vb2_buffer *vb)
 	config.vpp_work_mode	= ctx->enable_di_post ? VPP_WORK_MODE_DI_POST :
 						VPP_WORK_MODE_DI_M2M;
 	config.priority		= ctx->priority;
+	config.syncid		= ctx->syncid;
 
 	aml_buf_configure(&ctx->bm, &config);
 
@@ -6350,6 +6356,18 @@ static int aml_vdec_try_s_v_ctrl(struct v4l2_ctrl *ctrl)
 		}
 		v4l_dbg(ctx, V4L_DEBUG_CODEC_PRINFO, "%s set outputmode dw: %d fmt: %d\n", __func__,
 			ctx->output_mode_ext.double_write_mode, ctx->output_mode_ext.fmt);
+	} else if (ctrl->id == AML_V4L2_SET_SYNCID) {
+		struct aml_buf_config config = { 0 };
+		if (!ctx->ada_ctx) {
+			v4l_dbg(ctx, 0, "%s ctx->ada_ctx is NULL!\n", __func__);
+			return 0;
+		}
+		ctx->syncid = ctrl->val;
+		aml_buf_get_configure(&ctx->bm, &config);
+		config.syncid	= ctx->syncid;
+		aml_buf_configure(&ctx->bm, &config);
+		v4l_dbg(ctx, V4L_DEBUG_CODEC_EXINFO,
+			"set syncid: %x\n", ctrl->val);
 	}
 
 	return 0;
@@ -6476,7 +6494,17 @@ static const struct v4l2_ctrl_config ctrl_st_outputmodes = {
 	.max	= 0x7fffffff,
 	.step	= 1,
 	.dims	= { sizeof(struct output_mode_ext)},
+};
 
+static const struct v4l2_ctrl_config ctrl_st_syncid = {
+	.name	= "syncid",
+	.id	= AML_V4L2_SET_SYNCID,
+	.ops	= &aml_vcodec_dec_ctrl_ops,
+	.type	= V4L2_CTRL_TYPE_INTEGER,
+	.min	= 0,
+	.max	= 0x7fffffff,
+	.step	= 1,
+	.def	= 0,
 };
 
 static const struct v4l2_ctrl_config ctrl_stream_mode = {
@@ -6708,6 +6736,12 @@ int aml_vcodec_dec_ctrls_setup(struct aml_vcodec_ctx *ctx)
 	}
 
 	ctrl = v4l2_ctrl_new_custom(&ctx->ctrl_hdl, &ctrl_st_outputmodes, NULL);
+	if ((ctrl == NULL) || (ctx->ctrl_hdl.error)) {
+		ret = ctx->ctrl_hdl.error;
+		goto err;
+	}
+
+	ctrl = v4l2_ctrl_new_custom(&ctx->ctrl_hdl, &ctrl_st_syncid, NULL);
 	if ((ctrl == NULL) || (ctx->ctrl_hdl.error)) {
 		ret = ctx->ctrl_hdl.error;
 		goto err;

@@ -1219,6 +1219,7 @@ struct aml_vcodec_ctx {
 	u32			perf_screenshot;
 	struct output_mode_ext	output_mode_ext;
 	bool			set_outputmode_flag;
+	u32			syncid;
 };
 
 /**
