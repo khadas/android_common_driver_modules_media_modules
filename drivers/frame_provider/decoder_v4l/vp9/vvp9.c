@@ -3220,7 +3220,7 @@ static u32 no_head;
  */
 
 static u32 error_handle_policy;
-#define MAX_BUF_NUM_NORMAL     15
+#define MAX_BUF_NUM_NORMAL     32
 #define MAX_BUF_NUM_LESS   10
 #define MAX_BUF_NUM_SAVE_BUF  8
 

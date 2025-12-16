@@ -2194,7 +2194,7 @@ static u32 low_latency_flag;
 
 static u32 no_head;
 
-#define MAX_BUF_NUM_NORMAL     16
+#define MAX_BUF_NUM_NORMAL     32
 /*less bufs num 12 caused frame drop, nts failed*/
 #define MAX_BUF_NUM_LESS   14
 #define MAX_BUF_NUM_SAVE_BUF  8
