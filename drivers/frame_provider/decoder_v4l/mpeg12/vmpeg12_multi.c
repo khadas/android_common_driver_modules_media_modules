@@ -410,6 +410,7 @@ struct vdec_mpeg12_hw_s {
 	spinlock_t timeout_lock;
 	u8  afd_buf_bak[AFD_BUF_LEN_MAX];
 	u32 afd_size_bak;
+	bool poc_overflow_flag;
 };
 static void vmpeg12_local_init(struct vdec_mpeg12_hw_s *hw);
 static int vmpeg12_hw_ctx_restore(struct vdec_mpeg12_hw_s *hw);
@@ -2500,11 +2501,36 @@ static void check_ref_error(struct vdec_mpeg12_hw_s *hw, int index)
 	}
 }
 
+static void update_poc_overflow_state(struct vdec_mpeg12_hw_s *hw, int index)
+{
+	struct pic_info_t *pic = &hw->pics[index];
+
+	if ((pic->buffer_info & PICINFO_TYPE_MASK) != PICINFO_TYPE_I) {
+		return;
+	}
+
+	if ((hw->refs[1] >= 0) && (hw->refs[1] < hw->buf_num)) {
+		if (hw->pics[hw->refs[1]].poc < pic->poc) {
+			hw->poc_overflow_flag = true;
+		} else {
+			hw->poc_overflow_flag = false;
+		}
+	}
+}
+
 static bool check_ref_poc(struct vdec_mpeg12_hw_s *hw, int index)
 {
 	struct pic_info_t *pic = NULL;
 
 	pic = &hw->pics[index];
+
+	debug_print(hw, PRINT_FLAG_RUN_FLOW,
+		"%s poc_overflow_flag:%d \n", __func__, hw->poc_overflow_flag);
+
+	if (hw->poc_overflow_flag) {
+		return 0;
+	}
+
 	if ((pic->buffer_info & PICINFO_TYPE_MASK) == PICINFO_TYPE_B) {
 		if ((hw->refs[0] >= 0) && (hw->refs[0] < hw->buf_num) &&
 			(hw->refs[1] >= 0) && (hw->refs[1] < hw->buf_num)) {
@@ -3144,6 +3170,8 @@ static irqreturn_t vmpeg12_isr_thread_handler(struct vdec_s *vdec, int irq)
 		}
 
 		check_ref_error(hw, index);
+
+		update_poc_overflow_state(hw, index);
 
 		if (check_ref_poc(hw, index)) {
 			new_pic->buffer_info |= PICINFO_ERROR;
@@ -4389,7 +4417,7 @@ static void vmpeg12_local_init(struct vdec_mpeg12_hw_s *hw)
 	hw->process_busy = false;
 	hw->timeout_flag = TIMEOUT_INIT;
 	hw->last_ud_flag = 0;
-
+	hw->poc_overflow_flag = false;
 	atomic_set(&hw->disp_num, 0);
 	atomic_set(&hw->put_num, 0);
 	atomic_set(&hw->get_num, 0);
