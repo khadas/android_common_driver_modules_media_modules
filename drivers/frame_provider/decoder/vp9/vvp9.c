@@ -1790,12 +1790,12 @@ static void start_process_time(struct VP9Decoder_s *pbi)
 static void timeout_process(struct VP9Decoder_s *pbi)
 {
 	pbi->timeout_num++;
+	reset_process_time(pbi);
+	vp9_print(pbi, 0, "%s decoder timeout HEVC_MPC_E=0x%x\n",
+		__func__, READ_VREG(HEVC_MPC_E));
 	amhevc_stop();
-	vp9_print(pbi,
-		0, "%s decoder timeout\n", __func__);
 
 	pbi->dec_result = DEC_RESULT_DONE;
-	reset_process_time(pbi);
 	vdec_schedule_work(&pbi->work);
 }
 
@@ -8993,9 +8993,8 @@ int continue_decoding(struct VP9Decoder_s *pbi)
 		(params->p.height << 16) | params->p.width);
 	}
 	if (ret < 0) {
-		vp9_print(pbi, 0, "vp9_bufmgr_process=> %d, VP9_10B_DISCARD_NAL\n",
-		 ret);
-		WRITE_VREG(HEVC_DEC_STATUS_REG, VP9_10B_DISCARD_NAL);
+		vp9_print(pbi, 0, "vp9_bufmgr_process=> %d, VP9_10B_DISCARD_NAL\n", ret);
+		//WRITE_VREG(HEVC_DEC_STATUS_REG, VP9_10B_DISCARD_NAL);
 		cm->show_frame = 0;
 		if (pbi->mmu_enable) {
 			ATRACE_COUNTER(pbi->trace.decode_header_memory_time_name, TRACE_HEADER_MEMORY_START);
