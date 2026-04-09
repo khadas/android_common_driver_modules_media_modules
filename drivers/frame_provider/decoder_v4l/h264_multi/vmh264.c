@@ -3467,6 +3467,8 @@ unsigned char have_free_buf_spec(struct vdec_s *vdec, bool buf_for_eos)
 	if (!hw->v4l_params_parsed && !buf_for_eos)
 		return 1;
 
+	bufmgr_h264_remove_unused_frame(dpb, 0);
+
 	if ((!one_packet_multi_frames_multi_run && (dpb->mDPB.used_size >= dpb->mDPB.size - 1)) ||
 		(one_packet_multi_frames_multi_run && (dpb->mDPB.used_size >= dpb->mDPB.size)))
 		return 0;
