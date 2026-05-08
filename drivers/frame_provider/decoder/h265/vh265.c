@@ -6832,7 +6832,16 @@ static void crop_pic(struct hevc_state_s *hevc, struct PIC_s *pic)
 				pic->conf_win_bottom_offset,
 				hevc->crop_w, hevc->crop_h, pic->width, pic->height,
 				hevc->crop_right, hevc->crop_bottom, hevc->crop_left,hevc->crop_top);
+	} else {
+		hevc->crop_left = 0;
+		hevc->crop_top = 0;
+		hevc->crop_right = 0;
+		hevc->crop_bottom = 0;
+		hevc_print(hevc, H265_DEBUG_BUFMGR,
+			"%s  hevc->crop_left:%d, hevc->crop_top:%d, hevc->crop_right:%d, hevc->crop_bottom:%d\n",
+			__func__, hevc->crop_left, hevc->crop_top, hevc->crop_right, hevc->crop_bottom);
 	}
+
 	pic->crop_w = hevc->crop_w;
 	pic->crop_h = hevc->crop_h;
 }
