@@ -2149,7 +2149,7 @@ struct vdec_s *vdec_create(struct stream_port_s *port,
 	}
 	spin_lock_init(&vdec->power_lock);
 
-	pr_debug("vdec_create instance %p, total %d, PM: %s\n", vdec,
+	pr_info("vdec_create instance %p, total %d, PM: %s\n", vdec,
 		atomic_read(&vdec_core->vdec_nr),
 		get_pm_name(vdec_core->pm->pm_type));
 
@@ -3995,6 +3995,7 @@ int vdec_disconnect(struct vdec_s *vdec)
 		(vdec->status != VDEC_STATUS_ACTIVE)) {
 		return 0;
 	}
+	pr_info("%s, set next status disconnect, vdec %p\n", __func__, vdec);
 	mutex_lock(&vdec_mutex);
 	/*
 	 *when a vdec is under the management of scheduler

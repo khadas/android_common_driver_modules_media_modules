@@ -227,6 +227,8 @@ bool is_cpu_tm2_revb(void);
 
 int get_cpu_sub_id(void);
 
+inline bool is_indep_fgs_buf(void);
+
 bool is_cpu_s4_s805x2(void);
 
 bool is_cpu_t7(void);

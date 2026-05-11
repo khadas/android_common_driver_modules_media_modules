@@ -792,6 +792,7 @@ struct aml_fb_map_table {
  * @sei_state:	sei buffer state. (0 free, 1 not used, 2 used)
  * @comp_buf:	stores comp data parsed from sei data.
  * @md_buf:	stores md data parsed from sei data.
+ * @fgs_tbl_phy: store fgs table data
  */
 struct aux_data {
 	int		sei_size;
@@ -800,6 +801,7 @@ struct aux_data {
 	char*		comp_buf;
 	char*		md_buf;
 	char*		hdr10p_buf;
+	ulong		fgs_tbl_phy;
 };
 
 /*
@@ -807,6 +809,7 @@ struct aux_data {
  * @sei_index:		sei data index.
  * @dv_index:		dv data index.
  * @hdr10p_index:	hdr10p data index.
+ * @fgs_index		fgs data index.
  * @sei_need_free:	sei buffer need to free.
  * @bufs:		stores aux data.
  * @alloc_buffer:	alloc aux buffer functions.
@@ -815,11 +818,13 @@ struct aux_data {
  * @bind_sei_buffer:	bind sei buffer functions.
  * @bind_dv_buffer:	bind dv buffer functions.
  * @bind_hdr10p_buffer:	bind hdr10p buffer functions.
+ * @bind_fgs_buffer: bind fgs table functions
  */
 struct aux_info {
 	int	sei_index;
 	int	dv_index;
 	int	hdr10p_index;
+	int	fgs_index;
 	bool    sei_need_free;
 	struct aux_data bufs[V4L_CAP_BUFF_MAX];
 	void 	(*alloc_buffer)(struct aml_vcodec_ctx *ctx, int flag);
@@ -831,6 +836,7 @@ struct aux_info {
 	void 	(*unbind_sei_buffer)(struct aml_vcodec_ctx *ctx, char **addr, int *size, int idx);
 	void 	(*reset_sei_buffer)(struct aml_vcodec_ctx *ctx, int reset_mode);
 	void	(*unbind_hdr10p_buffer)(struct aml_vcodec_ctx *ctx);
+	void	(*bind_fgs_buffer)(struct aml_vcodec_ctx *ctx, char **addr);
 };
 
 /*

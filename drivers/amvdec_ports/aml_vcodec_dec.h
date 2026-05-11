@@ -87,10 +87,13 @@ struct file_private_data {
 #define SEI_BUF_SIZE			(2 * 12 * 1024)
 #define HDR10P_BUF_SIZE			(128)
 #define SIGNAL_TYPE_DATA_SIZE		(4)
+#define FGS_MEM_OWNER		"FILMGRAIN"
+#define FGS_TBL_SIZE	(ALIGN((512 * 128 / 8), PAGE_SIZE))
 
 #define SEI_TYPE	(1)
 #define DV_TYPE		(2)
 #define HDR10P_TYPE	(4)
+#define FGS_TYPE	(8)
 
 struct set_param_info {
 	const char *file;
@@ -256,6 +259,7 @@ void aml_bind_hdr10p_buffer(struct aml_vcodec_ctx *v4l, char **addr);
 void aml_unbind_sei_buffer(struct aml_vcodec_ctx *ctx, char **addr, int *size, int idx);
 void aml_reset_sei_buffer(struct aml_vcodec_ctx *ctx, int reset_mode);
 void aml_unbind_hdr10p_buffer(struct aml_vcodec_ctx *v4l);
+void aml_bind_fgs_buffer(struct aml_vcodec_ctx *ctx, char **addr);
 
 int aml_canvas_cache_init(struct aml_vcodec_dev *dev);
 void aml_canvas_cache_put(struct aml_vcodec_dev *dev);

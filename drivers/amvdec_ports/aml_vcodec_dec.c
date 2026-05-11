@@ -4725,6 +4725,9 @@ static int vb2ops_vdec_buf_prepare(struct vb2_buffer *vb)
 void aml_alloc_buffer(struct aml_vcodec_ctx *ctx, int flag)
 {
 	int i = 0;
+	u32 tvp_flag = ctx->is_drm_mode ? CODEC_MM_FLAGS_TVP : 0;
+	ulong fgs_tmp;
+	u32 fgs_tbls_size = (FGS_TBL_SIZE/PAGE_SIZE) * V4L_CAP_BUFF_MAX;
 
 	if (flag & DV_TYPE) {
 		for (i = 0; i < V4L_CAP_BUFF_MAX; i++) {
@@ -4776,6 +4779,28 @@ void aml_alloc_buffer(struct aml_vcodec_ctx *ctx, int flag)
 			}
 		}
 	}
+
+	if (flag & FGS_TYPE) {
+		if (is_indep_fgs_buf())
+			tvp_flag = 0;
+		fgs_tmp = codec_mm_alloc_for_dma(FGS_MEM_OWNER,
+				fgs_tbls_size,
+				PAGE_SHIFT,
+				CODEC_MM_FLAGS_DMA_CPU | tvp_flag);
+		if (!tvp_flag)
+			codec_mm_memset(fgs_tmp, 0, fgs_tbls_size);
+
+		v4l_dbg(ctx, V4L_DEBUG_CODEC_EXINFO,
+			"v4l2 alloc fgs table buffer:%lx\n", fgs_tmp);
+		if (fgs_tmp) {
+			for (i = 0; i < V4L_CAP_BUFF_MAX; i++)
+				ctx->aux_infos.bufs[i].fgs_tbl_phy = fgs_tmp + i * FGS_TBL_SIZE;
+		} else {
+			ctx->aux_infos.bufs[0].fgs_tbl_phy = 0UL;
+			v4l_dbg(ctx, V4L_DEBUG_CODEC_ERROR,
+				"v4l2 alloc fgs table buffer fail\n");
+		}
+	}
 }
 
 void aml_free_buffer(struct aml_vcodec_ctx *ctx, int flag)
@@ -4820,6 +4845,17 @@ void aml_free_buffer(struct aml_vcodec_ctx *ctx, int flag)
 				ctx->aux_infos.bufs[i].hdr10p_buf = NULL;
 			}
 		}
+	}
+
+	if (flag & FGS_TYPE) {
+		if (ctx->aux_infos.bufs[0].fgs_tbl_phy) {
+			codec_mm_free_for_dma(FGS_MEM_OWNER, ctx->aux_infos.bufs[0].fgs_tbl_phy);
+			v4l_dbg(ctx, V4L_DEBUG_CODEC_EXINFO,
+				"v4l2 free fgs table buffer:%lx\n",
+				ctx->aux_infos.bufs[0].fgs_tbl_phy);
+		}
+		for (i = 0; i < V4L_CAP_BUFF_MAX; i++)
+			ctx->aux_infos.bufs[i].fgs_tbl_phy = 0UL;
 	}
 }
 
@@ -4902,6 +4938,16 @@ void aml_bind_hdr10p_buffer(struct aml_vcodec_ctx *ctx, char **addr)
 	if (ctx->aux_infos.bufs[index].hdr10p_buf != NULL) {
 		*addr = ctx->aux_infos.bufs[index].hdr10p_buf;
 		ctx->aux_infos.hdr10p_index = (index + 1) % V4L_CAP_BUFF_MAX;
+	}
+}
+
+void aml_bind_fgs_buffer(struct aml_vcodec_ctx *ctx, char **addr)
+{
+	int index = ctx->aux_infos.fgs_index;
+
+	if (ctx->aux_infos.bufs[index].fgs_tbl_phy) {
+		*addr = (char *)ctx->aux_infos.bufs[index].fgs_tbl_phy;
+		ctx->aux_infos.fgs_index = (index + 1) % V4L_CAP_BUFF_MAX;
 	}
 }
 
@@ -5083,7 +5129,7 @@ void aml_v4l_ctx_release(struct kref *kref)
 	v4l2_m2m_ctx_release(ctx->m2m_ctx);
 
 	aml_media_mem_free(ctx->meta_infos.meta_bufs);
-	ctx->aux_infos.free_buffer(ctx, SEI_TYPE | DV_TYPE | HDR10P_TYPE);
+	ctx->aux_infos.free_buffer(ctx, SEI_TYPE | DV_TYPE | HDR10P_TYPE | FGS_TYPE);
 
 	v4l_dbg(ctx, V4L_DEBUG_CODEC_BUFMGR,
 		"v4ldec has been destroyed.\n");

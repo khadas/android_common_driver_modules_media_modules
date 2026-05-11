@@ -1284,8 +1284,8 @@ typedef struct PIC_BUFFER_CONFIG_s {
   /**/
   int32_t slice_idx;
   /*buffer*/
-  uint32_t fgs_table_adr;
-  uint32_t sfgs_table_phy;
+  ulong fgs_table_adr;
+  ulong sfgs_table_phy;
   char *sfgs_table_ptr;
 #ifdef AOM_AV1_MMU
   dos_addr_t header_adr;

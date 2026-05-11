@@ -1778,6 +1778,19 @@ inline bool is_use_ipp_dyn_cache(void)
 }
 EXPORT_SYMBOL(is_use_ipp_dyn_cache);
 
+inline bool is_indep_fgs_buf(void)
+{
+	if ((get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_SC2) ||
+		(get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T3) ||
+		(get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T7) ||
+		(get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T5W) ||
+		(get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T5M) ||
+		(get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T3X))
+		return true;
+	return false;
+}
+EXPORT_SYMBOL(is_indep_fgs_buf);
+
 inline bool is_amrisc_imem_size_6k(void)
 {
 	return platform_dos_dev->is_amrisc_imem_size_6k;

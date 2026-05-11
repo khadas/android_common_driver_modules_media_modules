@@ -1854,6 +1854,24 @@ static int v4l_get_free_fb(struct AV1HW_s *hw)
 			&free_pic->aux_data_size, &free_pic->ctx_buf_idx);
 		v4l->aux_infos.bind_hdr10p_buffer(v4l, &free_pic->hdr10p_data_buf);
 
+#ifdef DUMP_FILMGRAIN
+		if (free_pic->index == fg_dump_index) {
+			free_pic->fgs_table_adr = hw->fg_phy_addr;
+			av1_print(hw, 0, "set buffer %d film grain table 0x%lx\n",
+				free_pic->index, free_pic->fgs_table_adr);
+		} else
+#endif
+		{
+			if (hw->assist_task.use_sfgs) {
+				free_pic->sfgs_table_phy = hw->fg_phy_addr + (free_pic->index * FGS_TABLE_SIZE);
+				free_pic->sfgs_table_ptr = hw->fg_ptr + (free_pic->index * FGS_TABLE_SIZE);
+			}
+			v4l->aux_infos.bind_fgs_buffer(v4l, (char **)&free_pic->fgs_table_adr);
+
+			av1_print(hw, AV1_DEBUG_BUFMGR, "pic idx %d, fgs table adr %lx, sfgs table %lx\n",
+					free_pic->index, free_pic->fgs_table_adr, free_pic->sfgs_table_phy);
+		}
+
 		hw->aml_buf->sei_buf = free_pic->aux_data_buf;
 		hw->aml_buf->sei_size = free_pic->aux_data_size;
 		hw->aml_buf->sei_buf_idx = free_pic->ctx_buf_idx;
@@ -2324,7 +2342,7 @@ static struct BuffInfo_s aom_workbuff_spec[WORK_BUF_SPEC_NUM] = {
 		.dblk_data		= {.buf_size = 0x50800}, //addr_offset_lft(64)*4096+(ctu_numb_y+1)*2048 => 64*4096+(2048/64+1)*2048=0x50800
 		.cdef_data		= {.buf_size = 0x24200}, //1<<addr_offset_lft(17)+(ctu_numb_y+1)*512 => 1<<17+(2048/64+1)*512=0x24200
 		.ups_data		= {.buf_size = 0x63000},  //(ctu_numb_y+1)*12288 => (2048/64+1)*12288=0x63000
-		.fgs_table		= {.buf_size = FGS_TABLE_SIZE * FRAME_BUFFERS}, // 512x128bits per frame
+		//.fgs_table		= {.buf_size = FGS_TABLE_SIZE * FRAME_BUFFERS}, // 512x128bits per frame
 #ifdef AOM_AV1_MMU
 		.mmu_vbh		= {.buf_size = VBH_BUF_SIZE_1080P}, //2*16*(more than 2304)/4, 4K
 		.cm_header		= {
@@ -2376,7 +2394,7 @@ static struct BuffInfo_s aom_workbuff_spec[WORK_BUF_SPEC_NUM] = {
 		.dblk_data		= {.buf_size = 0x60800}, //addr_offset_lft(64)*4096+(ctu_numb_y+1)*2048 => 64*4096+(4096/64+1)*2048=0x60800
 		.cdef_data		= {.buf_size = 0x28200}, //1 << addr_offset_lft(17)+(ctu_numb_y+1)*512 => 1<<17+(4096/64+1)*512=0x28200
 		.ups_data		= {.buf_size = 0xc3000}, //(ctu_numb_y+1)*12288=>(4096/64+1)*12288=0xc3000
-		.fgs_table		= {.buf_size = FGS_TABLE_SIZE * FRAME_BUFFERS}, // 512x128bits per frame
+		//.fgs_table		= {.buf_size = FGS_TABLE_SIZE * FRAME_BUFFERS}, // 512x128bits per frame
 #ifdef AOM_AV1_MMU
 		.mmu_vbh		= {.buf_size = VBH_BUF_SIZE_4K}, //2*16*(more than 2304)/4, 4K
 		.cm_header		= {
@@ -2423,7 +2441,7 @@ static struct BuffInfo_s aom_workbuff_spec[WORK_BUF_SPEC_NUM] = {
 		.dblk_data		= {.buf_size = 0xa4800}, //addr_offset_lft(64)*4096+(ctu_numb_y+1)*2048 => 64*4096+(8192/64+1)*2048=0x80800
 		.cdef_data		= {.buf_size = 0x30200}, //1<<addr_offset_lft(17)+(ctu_numb_y+1)*512 => 1<<17+(8192/64+1)*512=0x30200
 		.ups_data		= {.buf_size = 0x183000}, //(ctu_numb_y+1)*12288 => (8192/64+1)*12288=0x183000
-		.fgs_table		= {.buf_size = FGS_TABLE_SIZE * FRAME_BUFFERS}, // 512x128bits per frame
+		//.fgs_table		= {.buf_size = FGS_TABLE_SIZE * FRAME_BUFFERS}, // 512x128bits per frame
 #ifdef AOM_AV1_MMU
 		.mmu_vbh		= {.buf_size = VBH_BUF_SIZE_8K}, //2*16*(more than 2304)/4, 4K
 		.cm_header		= {
@@ -2472,7 +2490,7 @@ static struct BuffInfo_s aom_workbuff_spec[WORK_BUF_SPEC_NUM] = {
 		.dblk_data		= {.buf_size = 0xa4800,}, //addr_offset_lft(64)*4096+(ctu_numb_y+1)*2048 => 64*4096+(2048/64+1)*2048=0x50800
 		.cdef_data		= {.buf_size = 0x30000,}, //1<<addr_offset_lft(17)+(ctu_numb_y+1)*512 => 1<<17+(2048/64+1)*512=0x24200
 		.ups_data		= {.buf_size = 0x130000,}, //(ctu_numb_y+1) * 12288 => (2048/64 + 1) * 12288 = 0x63000
-		.fgs_table		= {.buf_size = FGS_TABLE_SIZE * 16,}, // 512x128bits
+		//.fgs_table		= {.buf_size = FGS_TABLE_SIZE * 16,}, // 512x128bits
 #ifdef AOM_AV1_MMU
 		.mmu_vbh		= {.buf_size = DW_VBH_BUF_SIZE_1080P,}, //2*16*(more than 2304)/4, 4K
 		.cm_header		= {.buf_size = 0,}, //.buf_size = MMU_COMPRESS_HEADER_SIZE*16, // 0x44000 = ((1088*2*1024*4)/32/4)*(32/8)
@@ -2508,7 +2526,7 @@ static struct BuffInfo_s aom_workbuff_spec[WORK_BUF_SPEC_NUM] = {
 		.dblk_data		= {.buf_size = 0xa4800,}, //addr_offset_lft(64)*4096+(ctu_numb_y+1)*2048 => 64*4096+(8192/64+1)*2048=0x80800
 		.cdef_data		= {.buf_size = 0x80000,}, //1<<addr_offset_lft(17)+(ctu_numb_y+1)*512 => 1<<17+(8192/64+1)*512=0x30200
 		.ups_data		= {.buf_size = 0x183000,}, //(ctu_numb_y+1)*12288 => (8192/64+1)*12288=0x183000
-		.fgs_table		= {.buf_size = FGS_TABLE_SIZE * 16,}, // 512x128bits
+		//.fgs_table		= {.buf_size = FGS_TABLE_SIZE * 16,}, // 512x128bits
 #ifdef AOM_AV1_MMU
 		.mmu_vbh		= {.buf_size = DW_VBH_BUF_SIZE_8K,}, //2*16*(more than 2304)/4, 4K
 		.cm_header		= {.buf_size = 0,}, //MMU_COMPRESS_HEADER_SIZE_8K*16 0x44000 = ((1088*2*1024*4)/32/4)*(32/8)
@@ -2861,11 +2879,9 @@ static void init_buff_spec(struct AV1HW_s *hw,
 		WORKBUF_ALIGN(buf_spec->dblk_data.buf_start + buf_spec->dblk_data.buf_size);
 	buf_spec->ups_data.buf_start =
 		WORKBUF_ALIGN(buf_spec->cdef_data.buf_start + buf_spec->cdef_data.buf_size);
-	buf_spec->fgs_table.buf_start =
-		WORKBUF_ALIGN(buf_spec->ups_data.buf_start + buf_spec->ups_data.buf_size);
 #ifdef AOM_AV1_MMU
 	buf_spec->mmu_vbh.buf_start =
-		WORKBUF_ALIGN(buf_spec->fgs_table.buf_start + buf_spec->fgs_table.buf_size);
+		WORKBUF_ALIGN(buf_spec->ups_data.buf_start + buf_spec->ups_data.buf_size);
 	buf_spec->cm_header.buf_start =
 		WORKBUF_ALIGN(buf_spec->mmu_vbh.buf_start + buf_spec->mmu_vbh.buf_size);
 #ifdef AOM_AV1_MMU_DW
@@ -2881,7 +2897,7 @@ static void init_buff_spec(struct AV1HW_s *hw,
 #endif
 #else
 	buf_spec->mpred_above.buf_start =
-		WORKBUF_ALIGN(buf_spec->fgs_table.buf_start + buf_spec->fgs_table.buf_size);
+		WORKBUF_ALIGN(buf_spec->ups_data.buf_start + buf_spec->ups_data.buf_size);
 #endif
 #ifdef MV_USE_FIXED_BUF
 	buf_spec->mpred_mv.buf_start =
@@ -3199,21 +3215,6 @@ static int v4l_alloc_and_config_pic(struct AV1HW_s *hw,
 		hw->work_space_buf->mpred_mv.buf_start +
 		(pic->index * mv_buffer_size);
 #endif
-
-#ifdef DUMP_FILMGRAIN
-	if (pic->index == fg_dump_index) {
-		pic->fgs_table_adr = hw->fg_phy_addr;
-		av1_print(hw, 0, "set buffer %d film grain table 0x%x\n",
-			pic->index, pic->fgs_table_adr);
-		} else {
-#endif
-			if (hw->assist_task.use_sfgs || sc2_use_lmem_cp_fg(hw)) {
-				pic->sfgs_table_phy = hw->fg_phy_addr + (pic->index * FGS_TABLE_SIZE);
-				pic->sfgs_table_ptr = hw->fg_ptr + (pic->index * FGS_TABLE_SIZE);
-			}
-			pic->fgs_table_adr = hw->work_space_buf->fgs_table.buf_start +
-				(pic->index * FGS_TABLE_SIZE);
-		}
 
 	if (debug) {
 
@@ -5704,10 +5705,11 @@ static void vav1_mmu_map_free(struct AV1HW_s *hw)
 static void av1_local_uninit(struct AV1HW_s *hw, bool reset_flag)
 {
 	if (!reset_flag) {
-		hw->fg_ptr = NULL;
 		if (hw->fg_addr) {
 			if (hw->fg_phy_addr)
-				codec_mm_dma_free_coherent(hw->fg_table_handle);
+				decoder_dma_free_coherent(hw->fg_table_handle,
+					FGS_TABLE_SIZE, hw->fg_addr,
+					hw->fg_phy_addr);
 			hw->fg_addr = NULL;
 		}
 
@@ -5813,7 +5815,7 @@ static int av1_local_init(struct AV1HW_s *hw, bool reset_flag)
 		& 0x40) >> 6;
 
 	if (!reset_flag) {
-		int alloc_num = 1;
+		int alloc_size = FGS_TABLE_SIZE;
 
 		if ((debug & AOM_AV1_DEBUG_SEND_PARAM_WITH_REG) == 0) {
 			hw->rpm_addr = decoder_dma_alloc_coherent(&hw->rpm_mem_handle,
@@ -5848,22 +5850,21 @@ static int av1_local_init(struct AV1HW_s *hw, bool reset_flag)
 		av1_print(hw, 0, "%s: alloc ucode log buffer %p\n",
 			__func__, hw->ucode_log_addr);
 #endif
-		if ((get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_SC2) ||
-			(get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T3) ||
-			(get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T7) ||
-			(get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T5W) ||
-			(get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T5M) ||
-			(get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T3X)) {
-			alloc_num = FRAME_BUFFERS;
+
+#ifdef DUMP_FILMGRAIN
+		if (hw->assist_task.use_sfgs) {
+			alloc_size = (FRAME_BUFFERS * FGS_TABLE_SIZE);
 		}
-		hw->fg_addr = codec_mm_dma_alloc_coherent(&hw->fg_table_handle,
-			(ulong *)&hw->fg_phy_addr,FGS_TABLE_SIZE * alloc_num, MEM_NAME);
+		hw->fg_addr = decoder_dma_alloc_coherent(&hw->fg_table_handle,
+			alloc_size, &hw->fg_phy_addr, "FG_DUMP");
 		if (hw->fg_addr == NULL) {
 			av1_err(hw, 0, "%s: failed to alloc fg buffer\n", __func__);
 		}
 		hw->fg_ptr = hw->fg_addr;
-		av1_print(hw, 0, "%s, alloc fg table addr %lx, size 0x%x\n", __func__,
-			(ulong)hw->fg_phy_addr, FGS_TABLE_SIZE * alloc_num);
+
+		av1_print(hw, 0, "%s, alloc fg dump table addr %lx, size 0x%x\n", __func__,
+			(ulong)hw->fg_phy_addr, alloc_size);
+#endif
 
 		hw->lmem_addr = decoder_dma_alloc_coherent(&hw->lmem_phy_handle,
 			LMEM_BUF_SIZE, &hw->lmem_phy_addr, "LMEM_BUF");
@@ -5875,14 +5876,6 @@ static int av1_local_init(struct AV1HW_s *hw, bool reset_flag)
 
 		vdec_set_vframe_comm(hw_to_vdec(hw), DRIVER_NAME);
 	}
-	if ((get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T3) ||
-		(get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T7) ||
-		(get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T5W) ||
-		(get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T5M) ||
-		(get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T3X)) {
-		cur_buf_info->fgs_table.buf_start = hw->fg_phy_addr;
-	}
-
 	return ret;
 
 dma_alloc_fail:
@@ -7036,7 +7029,11 @@ static int prepare_display_buf(struct AV1HW_s *hw,
 					vf->fgs_table_adr = pic_config->sfgs_table_phy;
 				else
 					vf->fgs_table_adr = pic_config->fgs_table_adr;
+
 				vf->fgs_valid = hw->fgs_valid;
+
+				av1_print(hw, AOM_DEBUG_VFRAME, "out pic idx %d, fgs_valid %d(hw %d), fgs table adr %lx\n",
+					pic_config->index, vf->fgs_valid, hw->fgs_valid, vf->fgs_table_adr);
 #ifdef AOM_AV1_MMU_DW
 				vf->dwBodyAddr = 0;
 				vf->dwHeadAddr = 0;
@@ -9591,12 +9588,6 @@ static int work_space_size_update(struct AV1HW_s *hw)
 				hw->mc_buf_spec.buf_end = hw->buf_start + hw->buf_size;
 			}
 			init_buff_spec(hw, p_buf_info);
-			if ((get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T7) ||
-				(get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T3) ||
-				(get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T5W) ||
-				(get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T5M) ||
-				(get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T3X))
-				p_buf_info->fgs_table.buf_start = hw->fg_phy_addr;
 			hw->work_space_buf = p_buf_info;
 			hw->pbi->work_space_buf = p_buf_info;
 		}
@@ -12970,7 +12961,7 @@ static int ammvdec_av1_probe(struct platform_device *pdev)
 
 	if (hw->v4l2_ctx != NULL) {
 		struct aml_vcodec_ctx *ctx = hw->v4l2_ctx;
-		ctx->aux_infos.alloc_buffer(ctx, SEI_TYPE | DV_TYPE | HDR10P_TYPE);
+		ctx->aux_infos.alloc_buffer(ctx, SEI_TYPE | DV_TYPE | HDR10P_TYPE | FGS_TYPE);
 	}
 	hw->aux_data_size = AUX_BUF_ALIGN(prefix_aux_buf_size) + AUX_BUF_ALIGN(suffix_aux_buf_size);
 	if (hw->aux_data_size > 0)
