@@ -1202,6 +1202,55 @@ void aml_vdec_notify_msg_to_mediaproxy(struct aml_vcodec_ctx *ctx,
 }
 #endif
 
+static void aml_uvm_free_callback(void *arg)
+{
+	v4l_dbg(0, V4L_DEBUG_CODEC_EXINFO, "%s dbuf:%px\n", __func__, arg);
+}
+
+static void aml_uvm_mark_status(struct aml_vcodec_ctx *ctx, struct dma_buf *dma)
+{
+	struct uvm_hook_mod_info u_info = {0};
+	int ret = 0;
+
+	if (uvm_get_hook_mod(dma, PROCESS_SRC_DECODER)) {
+		uvm_put_hook_mod(dma, PROCESS_SRC_DECODER);
+		v4l_dbg(ctx, V4L_DEBUG_CODEC_ERROR,
+			"%s exist hook, dbuf:%px\n", __func__, dma);
+	}
+
+	u_info.type = PROCESS_SRC_DECODER;
+	u_info.arg = (void *)dma;
+	u_info.free = aml_uvm_free_callback;
+	ret = uvm_attach_hook_mod(dma, &u_info);
+	if (ret < 0) {
+		v4l_dbg(ctx, V4L_DEBUG_CODEC_ERROR,
+			"fail to set dmabuf decoder hook\n");
+	}
+
+	v4l_dbg(ctx, V4L_DEBUG_CODEC_EXINFO,
+		"%s dbuf:%px\n", __func__, dma);
+}
+
+static void aml_uvm_unmark_status(struct aml_vcodec_ctx *ctx, struct dma_buf *dma)
+{
+	int ret;
+
+	v4l_dbg(ctx, V4L_DEBUG_CODEC_EXINFO,
+		"%s dbuf:%px\n", __func__ , dma);
+
+	if (!dmabuf_is_uvm(dma)) {
+		v4l_dbg(ctx, V4L_DEBUG_CODEC_EXINFO,
+			"%s not uvm dmabuf!\n", __func__);
+		return;
+	}
+
+	ret = uvm_detach_hook_mod(dma, PROCESS_SRC_DECODER);
+	if (ret < 0) {
+		v4l_dbg(ctx, V4L_DEBUG_CODEC_EXINFO,
+			"fail to remove dmabuf decoder hook\n");
+	}
+}
+
 static void post_frame_to_upper(struct aml_vcodec_ctx *ctx,
 	struct aml_buf *aml_buf)
 {
@@ -1404,6 +1453,8 @@ static void post_frame_to_upper(struct aml_vcodec_ctx *ctx,
 		dstbuf->aml_buf = NULL;
 	}
 	mutex_unlock(&ctx->state_lock);
+
+	aml_uvm_mark_status(ctx, vb2_buf->planes[0].dbuf);
 }
 
 void aml_buf_capture_work(struct work_struct *work)
@@ -5313,6 +5364,8 @@ static void vb2ops_vdec_buf_queue(struct vb2_buffer *vb)
 		ulong pyh_addr;
 		struct device *dev = vb->vb2_queue->alloc_devs[0] ? :
 							vb->vb2_queue->dev;
+
+		aml_uvm_unmark_status(ctx, vb->planes[0].dbuf);
 
 		if (!aml_buf_check_in_table(&ctx->bm, (ulong)vb->planes[0].dbuf) && aml_buf_is_dynamic_mode_inited(&ctx->bm)) {
 			pyh_addr = prepare_get_addr(vb->planes[0].dbuf, dev);
