@@ -954,6 +954,8 @@ static int aml_buf_alloc(struct buf_core_mgr_s *bc,
 
 	kref_get(&bm->ref);
 
+	INIT_WORK(&buf->capture_work, aml_buf_capture_work);
+
 	*entry = &buf->entry;
 	buf->entry.bc = bc;
 

@@ -1406,6 +1406,20 @@ static void post_frame_to_upper(struct aml_vcodec_ctx *ctx,
 	mutex_unlock(&ctx->state_lock);
 }
 
+void aml_buf_capture_work(struct work_struct *work)
+{
+	struct aml_buf *aml_buf = container_of(work, struct aml_buf, capture_work);
+	struct vb2_buffer *vb2_buf = aml_buf->vb;
+	struct aml_vcodec_ctx *ctx = vb2_get_drv_priv(vb2_buf->vb2_queue);
+
+	if (ctx->is_stream_off)
+		return;
+
+	post_frame_to_upper(ctx, aml_buf);
+	aml_buf_update_holder(&ctx->bm, aml_buf, BUF_USER_VSINK, BUF_GET);
+}
+EXPORT_SYMBOL_GPL(aml_buf_capture_work);
+
 static void fill_capture_done_cb(void *v4l_ctx, void *fb_ctx)
 {
 	struct aml_vcodec_ctx *ctx =
@@ -1421,11 +1435,7 @@ static void fill_capture_done_cb(void *v4l_ctx, void *fb_ctx)
 
 	vdec_tracing(&ctx->vtr, VTRACE_V4L_PIC_5, vb->vb2_buf.index);
 
-	mutex_lock(&ctx->capture_buffer_lock);
-	kfifo_put(&ctx->capture_buffer, vb);
-	mutex_unlock(&ctx->capture_buffer_lock);
-	aml_thread_post_task(ctx, AML_THREAD_CAPTURE);
-	aml_buf_update_holder(&ctx->bm, aml_buf, BUF_USER_VSINK, BUF_GET);
+	queue_work(ctx->capture_wq, &aml_buf->capture_work);
 }
 
 static struct task_ops_s *get_v4l_sink_ops(void);
@@ -2029,137 +2039,6 @@ void wait_vcodec_ending(struct aml_vcodec_ctx *ctx)
 
 	stop_pipeline(ctx);
 }
-
-void aml_thread_capture_worker(struct aml_vcodec_ctx *ctx)
-{
-	struct vb2_v4l2_buffer *vb = NULL;
-	struct aml_v4l2_buf *aml_buff = NULL;
-	struct aml_buf *aml_buf = NULL;
-
-	for (;;) {
-		mutex_lock(&ctx->capture_buffer_lock);
-		if (!kfifo_get(&ctx->capture_buffer, &vb)) {
-			mutex_unlock(&ctx->capture_buffer_lock);
-			break;
-		}
-		mutex_unlock(&ctx->capture_buffer_lock);
-
-		aml_buff = container_of(vb, struct aml_v4l2_buf, vb);
-		aml_buf = aml_buff->aml_buf;
-
-		if (ctx->is_stream_off)
-			continue;
-
-		post_frame_to_upper(ctx, aml_buf);
-	}
-}
-EXPORT_SYMBOL_GPL(aml_thread_capture_worker);
-
-static int vdec_capture_thread(void *data)
-{
-	struct aml_vdec_thread *thread =
-		(struct aml_vdec_thread *) data;
-	struct aml_vcodec_ctx *ctx =
-		(struct aml_vcodec_ctx *) thread->priv;
-
-	for (;;) {
-		v4l_dbg(NULL, V4L_DEBUG_CODEC_EXINFO,
-			"%s, state: %d\n", __func__, ctx->state);
-
-		if (down_interruptible(&thread->sem))
-			break;
-
-		if (thread->stop)
-			break;
-
-		/* handle event. */
-		thread->func(ctx);
-	}
-
-	while (!kthread_should_stop()) {
-		usleep_range(1000, 2000);
-	}
-
-	return 0;
-}
-
-void aml_thread_post_task(struct aml_vcodec_ctx *ctx,
-	enum aml_thread_type type)
-{
-	struct aml_vdec_thread *thread = NULL;
-	ulong flags;
-
-	spin_lock_irqsave(&ctx->tsplock, flags);
-	list_for_each_entry(thread, &ctx->vdec_thread_list, node) {
-		if (thread->task == NULL)
-			continue;
-
-		if (thread->type == type)
-			up(&thread->sem);
-	}
-	spin_unlock_irqrestore(&ctx->tsplock, flags);
-}
-EXPORT_SYMBOL_GPL(aml_thread_post_task);
-
-int aml_thread_start(struct aml_vcodec_ctx *ctx, aml_thread_func func,
-	enum aml_thread_type type, const char *thread_name)
-{
-	struct aml_vdec_thread *thread;
-	struct sched_param param = { .sched_priority = MAX_RT_PRIO - 1 };
-	int ret = 0;
-
-	thread = aml_media_mem_alloc(sizeof(*thread), GFP_KERNEL);
-	if (thread == NULL)
-		return -ENOMEM;
-
-	thread->type = type;
-	thread->func = func;
-	thread->priv = ctx;
-	sema_init(&thread->sem, 0);
-
-	thread->task = kthread_run(vdec_capture_thread, thread, "aml-%s-%d", thread_name, ctx->id);
-	if (IS_ERR(thread->task)) {
-		ret = PTR_ERR(thread->task);
-		thread->task = NULL;
-		goto err;
-	}
-	sched_setscheduler_nocheck(thread->task, SCHED_FIFO, &param);
-
-	v4l_dbg(NULL, V4L_DEBUG_CODEC_EXINFO,
-			"%s, local_id:%d policy is:%d priority is:%d\n",
-			__func__, ctx->local_id, thread->task->policy, thread->task->rt_priority);
-
-	list_add(&thread->node, &ctx->vdec_thread_list);
-
-	return 0;
-
-err:
-	aml_media_mem_free(thread);
-
-	return ret;
-}
-EXPORT_SYMBOL_GPL(aml_thread_start);
-
-void aml_thread_stop(struct aml_vcodec_ctx *ctx)
-{
-	struct aml_vdec_thread *thread = NULL;
-	ulong flags;
-
-	while (!list_empty(&ctx->vdec_thread_list)) {
-		thread = list_entry(ctx->vdec_thread_list.next,
-			struct aml_vdec_thread, node);
-		spin_lock_irqsave(&ctx->tsplock, flags);
-		list_del(&thread->node);
-		spin_unlock_irqrestore(&ctx->tsplock, flags);
-
-		thread->stop = true;
-		up(&thread->sem);
-		kthread_stop(thread->task);
-		thread->task = NULL;
-		aml_media_mem_free(thread);
-	}
-}
-EXPORT_SYMBOL_GPL(aml_thread_stop);
 
 static int vidioc_try_decoder_cmd(struct file *file, void *priv,
 				struct v4l2_decoder_cmd *cmd)
@@ -6003,9 +5882,6 @@ static void vb2ops_vdec_stop_streaming(struct vb2_queue *q)
 			aml_vdec_reset(ctx);
 		}
 
-		mutex_lock(&ctx->capture_buffer_lock);
-		INIT_KFIFO(ctx->capture_buffer);
-		mutex_unlock(&ctx->capture_buffer_lock);
 		mutex_lock(&ctx->state_lock);
 
 		for (i = 0; i < buf_num; ++i) {

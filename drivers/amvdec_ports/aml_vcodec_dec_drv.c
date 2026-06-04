@@ -107,13 +107,11 @@ static int fops_vcodec_open(struct file *file)
 	file->private_data = &ctx->fh;
 	v4l2_fh_add(&ctx->fh);
 	INIT_LIST_HEAD(&ctx->list);
-	INIT_LIST_HEAD(&ctx->vdec_thread_list);
 	INIT_LIST_HEAD(&ctx->task_chain_pool);
 	INIT_LIST_HEAD(&ctx->ubuf_que);
 	dev->filp = file;
 	ctx->dev = dev;
 	init_waitqueue_head(&ctx->queue);
-	mutex_init(&ctx->capture_buffer_lock);
 	mutex_init(&ctx->buff_done_lock);
 	mutex_init(&ctx->state_lock);
 	mutex_init(&ctx->comp_lock);
@@ -121,7 +119,6 @@ static int fops_vcodec_open(struct file *file)
 	mutex_init(&ctx->ubuf_lock);
 	mutex_init(&ctx->combine_lock);
 	spin_lock_init(&ctx->slock);
-	spin_lock_init(&ctx->tsplock);
 	spin_lock_init(&ctx->es_wkr_slock);
 	spin_lock_init(&ctx->input_splock);
 	init_completion(&ctx->comp);
@@ -131,7 +128,6 @@ static int fops_vcodec_open(struct file *file)
 	INIT_WORK(&ctx->es_wkr_out, dmabuff_recycle_worker);
 	INIT_WORK(&ctx->avbcd_call_wkr, avbcd_call_worker);
 	INIT_KFIFO(ctx->dmabuff_recycle);
-	INIT_KFIFO(ctx->capture_buffer);
 	atomic_set(&ctx->vpp_cache_num, 0);
 	atomic_set(&ctx->ge2d_cache_num, 0);
 	mutex_init(&ctx->v4l_intf_lock);
@@ -204,11 +200,12 @@ static int fops_vcodec_open(struct file *file)
 		goto err_buffer_manager;
 	}
 
-	ret = aml_thread_start(ctx, aml_thread_capture_worker, AML_THREAD_CAPTURE, "cap");
-	if (ret) {
+	ctx->capture_wq = alloc_ordered_workqueue("aml-cap-%d", WQ_HIGHPRI | WQ_MEM_RECLAIM, ctx->id);
+	if (!ctx->capture_wq) {
 		v4l_dbg(NULL, V4L_DEBUG_CODEC_ERROR,
-			"Failed to creat capture thread.\n");
-		goto err_creat_thread;
+			"Failed to create capture workqueue.\n");
+		ret = -ENOMEM;
+		goto err_capture_wq;
 	}
 
 	list_add(&ctx->list, &dev->ctx_list);
@@ -222,11 +219,10 @@ static int fops_vcodec_open(struct file *file)
 	return 0;
 
 	/* Deinit when failure occurred */
-err_creat_thread:
-	v4l2_m2m_ctx_release(ctx->m2m_ctx);
-err_buffer_manager:
+err_capture_wq:
 	aml_buf_mgr_release(&ctx->bm);
-err_m2m_ctx_init:
+err_buffer_manager:
+	err_m2m_ctx_init:
 	v4l2_ctrl_handler_free(&ctx->ctrl_hdl);
 err_ctrls_setup:
 	v4l2_fh_del(&ctx->fh);
@@ -247,8 +243,9 @@ static int fops_vcodec_release(struct file *file)
 
 	v4l_dbg(ctx, V4L_DEBUG_CODEC_BUFMGR, "release decoder %lx\n", (ulong) ctx);
 	mutex_lock(&dev->dev_mutex);
-	aml_thread_stop(ctx);
 	wait_vcodec_ending(ctx);
+	destroy_workqueue(ctx->capture_wq);
+	ctx->capture_wq = NULL;
 	vb2_queue_release(&ctx->m2m_ctx->cap_q_ctx.q);
 	vb2_queue_release(&ctx->m2m_ctx->out_q_ctx.q);
 

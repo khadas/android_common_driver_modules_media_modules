@@ -698,25 +698,6 @@ struct v4l_compressed_buffer_info {
 	u32	used_page_by_group;
 };
 
-enum aml_thread_type {
-	AML_THREAD_OUTPUT,
-	AML_THREAD_CAPTURE,
-};
-
-typedef void (*aml_thread_func)(struct aml_vcodec_ctx *ctx);
-
-struct aml_vdec_thread {
-	struct list_head	node;
-	spinlock_t		lock;
-	struct semaphore	sem;
-	struct task_struct	*task;
-	enum aml_thread_type	type;
-	void			*priv;
-	int			stop;
-
-	aml_thread_func		func;
-};
-
 /* struct internal_comp_buf - compressed buffer
  * @index: index of this buf within (B)MMU BOX
  * @ref: [0-7]:reference number of this buf
@@ -981,7 +962,6 @@ struct aml_signal_type_info {
  * @fh: struct v4l2_fh.
  * @ctrl_hdl: handler for v4l2 framework.
  * @slock: protect v4l2 codec context.
- * @tsplock: protect the vdec thread context.
  * @empty_flush_buf: a fake size-0 capture buffer that indicates flush.
  * @list: link to ctx_list of aml_vcodec_dev.
  * @q_data: store information of input and output queue of the context.
@@ -991,7 +971,6 @@ struct aml_signal_type_info {
 
  * @output_thread_ready: indicate the output thread ready.
  * @cap_pool: capture buffers are remark in the pool.
- * @vdec_thread_list: vdec thread be used to capture.
  * @dpb_size: store dpb count after header parsing
  * @vpp_size: store vpp buffer count after header parsing
  * @param_change: indicate encode parameter type
@@ -1024,7 +1003,6 @@ struct aml_signal_type_info {
  * @es_wkr_slock: Ensure the data access security of the es buffer work queue.
  * @es_wkr_stop: Indicates that the es work queue stops working.
  * @dmabuff_recycle: kfifo used for store vb buff.
- * @capture_buffer: kfifo used for store capture vb buff.
  * @mmu_box: mmu_box of context.
  * @bmmu_box: bmmu_box of context.
  * @box_ref: box_ref of context.
@@ -1060,7 +1038,6 @@ struct aml_vcodec_ctx {
 	struct v4l2_fh			fh;
 	struct v4l2_ctrl_handler	ctrl_hdl;
 	spinlock_t			slock;
-	spinlock_t			tsplock;
 	spinlock_t			input_splock;
 	atomic_t			input_count;
 	u32				stop_schedule;
@@ -1073,7 +1050,6 @@ struct aml_vcodec_ctx {
 	enum aml_instance_state		state;
 	bool				output_thread_ready;
 	struct v4l_buff_pool		cap_pool;
-	struct list_head		vdec_thread_list;
 
 	int				dpb_size;
 	int				vpp_size;
@@ -1103,18 +1079,17 @@ struct aml_vcodec_ctx {
 	int				decoded_frame_cnt;
 	int				buf_used_count;
 	wait_queue_head_t		wq, cap_wq, post_done_wq;
-	struct mutex			capture_buffer_lock;
 	struct mutex			buff_done_lock;
 
 	struct work_struct		es_wkr_in;
 	struct work_struct		es_wkr_out;
 	struct work_struct		avbcd_call_wkr;
+	struct workqueue_struct		*capture_wq;
 	spinlock_t			es_wkr_slock;
 	bool				es_wkr_stop;
 
 	struct aml_v4l2_decinfo_interface dec_intf;
 	DECLARE_KFIFO(dmabuff_recycle, struct vb2_v4l2_buffer *, 32);
-	DECLARE_KFIFO(capture_buffer, struct vb2_v4l2_buffer *, 32);
 
 	/* compressed buffer support */
 	void				*bmmu_box;
@@ -1273,11 +1248,6 @@ static inline struct aml_vcodec_ctx *ctrl_to_ctx(struct v4l2_ctrl *ctrl)
 	return container_of(ctrl->handler, struct aml_vcodec_ctx, ctrl_hdl);
 }
 
-void aml_thread_capture_worker(struct aml_vcodec_ctx *ctx);
-void aml_thread_post_task(struct aml_vcodec_ctx *ctx, enum aml_thread_type type);
-int aml_thread_start(struct aml_vcodec_ctx *ctx, aml_thread_func func,
-	enum aml_thread_type type, const char *thread_name);
-void aml_thread_stop(struct aml_vcodec_ctx *ctx);
 void aml_vdec_recycle_dec_resource(struct aml_vcodec_ctx * ctx,
 					struct aml_buf *aml_buf);
 

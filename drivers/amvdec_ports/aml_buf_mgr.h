@@ -20,6 +20,8 @@
 #ifndef _AML_DEC_BUFMGR_H_
 #define _AML_DEC_BUFMGR_H_
 
+#include <linux/workqueue.h>
+
 #include <media/videobuf2-core.h>
 #include <media/videobuf2-v4l2.h>
 #include <media/v4l2-event.h>
@@ -210,7 +212,11 @@ struct aml_buf {
 	char *sei_buf;
 	int  sei_size;
 	int  sei_buf_idx;
+
+	struct work_struct	capture_work;
 };
+
+extern void aml_buf_capture_work(struct work_struct *work);
 
 /*
  * struct aml_buf_mgr_s - aml_buf manager context.
