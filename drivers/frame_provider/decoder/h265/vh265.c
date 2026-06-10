@@ -17272,6 +17272,11 @@ static KV_INT_TO_VOID ammvdec_h265_remove(struct platform_device *pdev)
 static struct platform_driver ammvdec_h265_driver = {
 	.probe = ammvdec_h265_probe,
 	.remove = ammvdec_h265_remove,
+#ifdef CONFIG_PM
+	.suspend = amhevc_suspend,
+	.resume = amhevc_resume,
+	.shutdown = amhevc_shutdown,
+#endif
 	.driver = {
 		.name = MULTI_DRIVER_NAME,
 #ifdef CONFIG_PM

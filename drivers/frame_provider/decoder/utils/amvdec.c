@@ -1488,6 +1488,68 @@ void amhevc_disable(void)
 EXPORT_SYMBOL(amhevc_disable);
 
 #ifdef CONFIG_PM
+void amvdec_shutdown(struct platform_device *dev)
+{
+	struct vdec_s *vdec = *(struct vdec_s **)dev->dev.platform_data;
+
+	pr_info("%s enter!\n", __func__);
+
+	if (vdec) {
+		wait_event_interruptible_timeout(vdec->idle_wait,
+			(vdec->status != VDEC_STATUS_ACTIVE),
+			msecs_to_jiffies(100));
+
+		vdec->shutdown_flag = true;
+
+		amvdec_stop();
+
+		vdec_reset_core(vdec);
+		if (is_vdec_hevc_combine())
+			hevc_reset_core(vdec);
+		pr_info("%s vdec_reset core end\n", __func__);
+
+		amvdec_pg_enable(false);
+
+		vdec_disable_DMC(vdec);
+		pr_info("%s, vdec %px shutdown flag %d, vdec_disable_DMC end\n",
+				__func__, vdec, vdec->shutdown_flag);
+	}
+
+	if (has_vdec2())
+		amvdec2_pg_enable(false);
+
+	if (has_hevc_vdec())
+		amhevc_pg_enable(false);
+
+	pr_info("%s ok!\n", __func__);
+}
+EXPORT_SYMBOL(amvdec_shutdown);
+
+void amhevc_shutdown(struct platform_device *dev)
+{
+	struct vdec_s *vdec = *(struct vdec_s **)dev->dev.platform_data;
+
+	pr_info("%s enter!\n", __func__);
+
+	if (vdec) {
+		wait_event_interruptible_timeout(vdec->idle_wait,
+			(vdec->status != VDEC_STATUS_ACTIVE),
+			msecs_to_jiffies(100));
+
+		vdec->shutdown_flag = true;
+
+		amhevc_stop();
+
+		hevc_reset_core(vdec);
+	}
+
+	if (has_hevc_vdec())
+		amhevc_pg_enable(false);
+
+	pr_info("%s ok!\n", __func__);
+}
+EXPORT_SYMBOL(amhevc_shutdown);
+
 int amvdec_suspend(struct platform_device *dev, pm_message_t event)
 {
 	struct vdec_s *vdec = *(struct vdec_s **)dev->dev.platform_data;
@@ -1497,6 +1559,8 @@ int amvdec_suspend(struct platform_device *dev, pm_message_t event)
 		wait_event_interruptible_timeout(vdec->idle_wait,
 			(vdec->status != VDEC_STATUS_ACTIVE),
 			msecs_to_jiffies(100));
+
+		vdec->shutdown_flag = true;
 	}
 
 	vdec_disconnect(vdec);
@@ -1505,17 +1569,15 @@ int amvdec_suspend(struct platform_device *dev, pm_message_t event)
 
 	amvdec_pg_enable(false);
 
-	/* #if MESON_CPU_TYPE >= MESON_CPU_TYPE_MESON6TVD */
 	if (has_vdec2())
 		amvdec2_pg_enable(false);
-	/* #endif */
 
 	if (has_hevc_vdec())
 		amhevc_pg_enable(false);
 
 	vdec->suspend = true;
 	vdec_power_unlock(vdec, flags);
-	/*vdec_set_suspend_clk(1, 0);*//*DEBUG_TMP*/
+
 	pr_info("%s, ok!\n", __func__);
 
 	return 0;
@@ -1530,19 +1592,16 @@ int amvdec_resume(struct platform_device *dev)
 	flags = vdec_power_lock(vdec);
 	amvdec_pg_enable(true);
 
-	/* #if MESON_CPU_TYPE >= MESON_CPU_TYPE_MESON6TVD */
 	if (has_vdec2())
 		amvdec2_pg_enable(true);
-	/* #endif */
 
-	/* #if MESON_CPU_TYPE >= MESON_CPU_TYPE_MESON8 */
 	if (has_hevc_vdec())
 		amhevc_pg_enable(true);
-	/* #endif */
-	/*vdec_set_suspend_clk(0, 0);*//*DEBUG_TMP*/
+
 	vdec->suspend = false;
 	vdec_power_unlock(vdec, flags);
 	vdec_connect(vdec);
+	vdec->shutdown_flag = false;
 
 	pr_info("%s, ok!\n", __func__);
 
@@ -1559,13 +1618,12 @@ int amhevc_suspend(struct platform_device *dev, pm_message_t event)
 			(vdec->status != VDEC_STATUS_ACTIVE),
 			msecs_to_jiffies(100));
 
+		vdec->shutdown_flag = true;
 		vdec_disconnect(vdec);
 	}
 
-	if (has_hevc_vdec()) {
+	if (has_hevc_vdec())
 		amhevc_pg_enable(false);
-		/*vdec_set_suspend_clk(1, 1);*//*DEBUG_TMP*/
-	}
 
 	pr_info("%s ok!\n", __func__);
 
@@ -1577,21 +1635,19 @@ int amhevc_resume(struct platform_device *dev)
 {
 	struct vdec_s *vdec = *(struct vdec_s **)dev->dev.platform_data;
 
-	if (has_hevc_vdec()) {
+	if (has_hevc_vdec())
 		amhevc_pg_enable(true);
-		/*vdec_set_suspend_clk(0, 1);*//*DEBUG_TMP*/
-	}
 
-	if (vdec)
+	if (vdec) {
 		vdec_connect(vdec);
+		vdec->shutdown_flag = false;
+	}
 
 	pr_info("%s ok!\n", __func__);
 
 	return 0;
 }
 EXPORT_SYMBOL(amhevc_resume);
-
-
 #endif
 
 #ifdef CONFIG_WAKELOCK

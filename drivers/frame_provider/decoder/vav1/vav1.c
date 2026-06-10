@@ -12631,6 +12631,11 @@ static KV_INT_TO_VOID ammvdec_av1_remove(struct platform_device *pdev)
 static struct platform_driver ammvdec_av1_driver = {
 	.probe = ammvdec_av1_probe,
 	.remove = ammvdec_av1_remove,
+#ifdef CONFIG_PM
+	.suspend = amhevc_suspend,
+	.resume = amhevc_resume,
+	.shutdown = amhevc_shutdown,
+#endif
 	.driver = {
 		.name = MULTI_DRIVER_NAME,
 #ifdef CONFIG_PM

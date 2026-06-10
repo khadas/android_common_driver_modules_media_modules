@@ -1231,7 +1231,7 @@ void fb_hw_status_clear(bool is_front)
 EXPORT_SYMBOL(fb_hw_status_clear);
 #endif
 
-static void vdec_disable_DMC(struct vdec_s *vdec)
+void vdec_disable_DMC(struct vdec_s *vdec)
 {
 	/*close first,then wait pedding end,timing suggestion from vlsi*/
 	struct vdec_input_s *input = &vdec->input;
@@ -5646,6 +5646,11 @@ unsigned long vdec_ready_to_run(struct vdec_s *vdec, unsigned long mask)
 	unsigned long input_data_mask = 0;
 	struct vdec_core_s *core = vdec_core;
 	bool check_run_ready = true;
+
+	if (vdec->shutdown_flag) {
+		usleep_range(100000, 200000);
+		return false;
+	}
 
 #ifdef VDEC_DEBUG_SUPPORT
 	inc_profi_count(mask, vdec->ready_to_run_count);

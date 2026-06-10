@@ -11648,8 +11648,9 @@ static struct platform_driver ammvdec_avs3_driver = {
 	.probe = ammvdec_avs3_probe,
 	.remove = ammvdec_avs3_remove,
 #ifdef CONFIG_PM
-	.suspend = amvdec_suspend,
-	.resume = amvdec_resume,
+	.suspend = amhevc_suspend,
+	.resume = amhevc_resume,
+	.shutdown = amhevc_shutdown,
 #endif
 	.driver = {
 		.name = MULTI_DRIVER_NAME,

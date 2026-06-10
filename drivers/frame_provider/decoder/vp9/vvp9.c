@@ -12842,6 +12842,7 @@ static struct platform_driver ammvdec_vp9_driver = {
 #ifdef CONFIG_PM
 	.suspend = amhevc_suspend,
 	.resume = amhevc_resume,
+	.shutdown = amhevc_shutdown,
 #endif
 	.driver = {
 		.name = MULTI_DRIVER_NAME,

@@ -1911,6 +1911,7 @@ static struct platform_driver amvdec_vc1_driver = {
 #ifdef CONFIG_PM
 	.suspend = amvdec_suspend,
 	.resume = amvdec_resume,
+	.shutdown = amvdec_shutdown,
 #endif
 	.driver = {
 		.name = DRIVER_NAME,

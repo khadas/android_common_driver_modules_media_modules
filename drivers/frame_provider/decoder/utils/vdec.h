@@ -674,6 +674,7 @@ struct vdec_s {
 	u32 sync_id;
 	bool is_scatter_input_mode;
 	struct scatter_input_ctx_t* scatter_input_ctx;
+	bool shutdown_flag;
 };
 
 #define CODEC_MODE(a, b, c, d)\
@@ -1123,5 +1124,7 @@ void vdec_recycle_fence_vf(struct vdec_fence_vf_t *fence_vf_s);
 int query_decoder_resource(struct resman_cb_param_any_t q);
 
 bool check_dec_res_available(struct vdec_s *vdec, int i_size, int width, int height);
+
+void vdec_disable_DMC(struct vdec_s *vdec);
 
 #endif /* VDEC_H */

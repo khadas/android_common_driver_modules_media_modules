@@ -83,7 +83,8 @@ extern int amvdec_suspend(struct platform_device *dev, pm_message_t event);
 extern int amvdec_resume(struct platform_device *dec);
 extern int amhevc_suspend(struct platform_device *dev, pm_message_t event);
 extern int amhevc_resume(struct platform_device *dec);
-
+extern void amvdec_shutdown(struct platform_device *dev);
+extern void amhevc_shutdown(struct platform_device *dev);
 #endif
 
 int amvdec_init(void);
