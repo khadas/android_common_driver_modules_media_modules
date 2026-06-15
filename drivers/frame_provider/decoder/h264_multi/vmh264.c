@@ -1511,7 +1511,7 @@ static int get_dw_size(struct vdec_h264_hw_s *hw, u32 *pdw_buffer_size_u_v_h)
 	return dw_buf_size;
 }
 
-static void alloc_bmmu_buf(struct vdec_h264_hw_s *hw, int i, bool field_flag)
+static int alloc_bmmu_buf(struct vdec_h264_hw_s *hw, int i, bool field_flag)
 {
 	int size;
 	dos_addr_t maddr;
@@ -1542,7 +1542,7 @@ static void alloc_bmmu_buf(struct vdec_h264_hw_s *hw, int i, bool field_flag)
 		dpb_print(hw, 0,
 			"%s malloc compress header failed %d\n",
 			DRIVER_HEADER_NAME, i);
-		return;
+		return -1;
 	}
 	kref_get(&hw->box_ref);
 
@@ -1641,6 +1641,7 @@ static void alloc_bmmu_buf(struct vdec_h264_hw_s *hw, int i, bool field_flag)
 			blkmode;
 		hw->buffer_spec[i].canvas_config[1].endian = LITTLE_ENDIAN;
 	}
+	return 0;
 }
 
 static void hevc_mcr_config_canv2axitbl(struct vdec_h264_hw_s *hw)
@@ -3286,8 +3287,13 @@ unsigned char have_free_buf_spec(struct vdec_s *vdec)
 		dealloc_buf_specs(hw, 0);
 		if (max_alloc_buf_count == 0 ||
 			allocated_count < max_alloc_buf_count) {
-			if (alloc_one_buf_spec(hw, index, field_flag) >= 0)
-				ret = 1;
+			if (!hw->mmu_enable) {
+				if (alloc_one_buf_spec(hw, index, field_flag) >= 0)
+					ret = 1;
+			} else {
+				if (alloc_bmmu_buf(hw, index, field_flag) == 0)
+					ret = 1;
+			}
 		}
 		mutex_unlock(&vmh264_mutex);
 	}
@@ -6991,19 +6997,13 @@ static int vh264_set_params(struct vdec_h264_hw_s *hw,
 				spin_unlock_irqrestore(&hw->bufspec_lock, flags);
 			}
 			if (!reset_flags) {
-				for (i = 0; i < active_buffer_spec_num; i++) {
-					if (is_vdec_hevc_combine())
-						WRITE_VREG((ANC0_CANVAS_ADDR + i), (i << 1) | (i << 9) | (i << 17));
-					else
-						WRITE_VREG((ANC0_CANVAS_ADDR + i), i | (i << 8) | (i << 16));
-				}
 
 				WRITE_VREG(HEVCD_MPP_ANC2AXI_TBL_CONF_ADDR, (0x1 << 1) | (0x1 << 2));
+				WRITE_VREG(ANC0_CANVAS_ADDR, 0);
 
-				for (j = 0; j < active_buffer_spec_num; j++) {
-					i = get_buf_spec_by_canvas_pos(hw, j);
-					alloc_bmmu_buf(hw, i, field_flag);
-				}
+				i = get_buf_spec_by_canvas_pos(hw, 0);
+				alloc_bmmu_buf(hw, i, field_flag);
+
 				hevc_mcr_config_canv2axitbl(hw);
 			}
 		}
