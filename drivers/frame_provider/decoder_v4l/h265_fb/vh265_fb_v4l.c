@@ -7950,7 +7950,7 @@ static inline void hevc_pre_pic(struct hevc_state_s *hevc,
 		if (atomic_read(&hevc->vf_pre_count) == 1 &&
 				hevc->first_pic_flag == 1) {
 			hevc->first_pic_flag = 2;
-			pic = NULL;
+			pic = get_pic_by_POC(hevc, decoded_poc);
 		}
 		else
 			pic = get_pic_by_POC(hevc, decoded_poc);
@@ -14005,8 +14005,10 @@ muti_output:
 						}
 					}
 
+					hevc->decoded_poc = INVALID_POC;
 					pic->output_mark = 1;
 					pic->recon_mark = 1;
+					pic->dis_mark = 1;
 				}
 				/*Detects the first frame whether has an over decode error*/
 				if (vdec->master == NULL && vdec->slave == NULL &&
@@ -14160,7 +14162,9 @@ force_output:
 						"first slice_type %x no_switch_dvlayer_count %x\n",
 						hevc->cur_pic->slice_type,
 						hevc->no_switch_dvlayer_count);
+				hevc->decoded_poc = INVALID_POC;
 				hevc->cur_pic->output_mark = 1;
+				hevc->cur_pic->dis_mark = 1;
 				goto  force_output;
 			}
 			vdec_schedule_work(&hevc->work);
