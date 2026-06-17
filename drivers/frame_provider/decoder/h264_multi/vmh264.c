@@ -141,6 +141,9 @@ to enable DV of frame mode
 #define H264_ERROR_FRAME_DISPLAY 0x80011BD7
 #define H264_ERROR_FRAME_DROP 0x7fCff6
 
+#define LITTLE_ENDIAN 0
+#define BIG_ENDIAN    7
+
 static int mmu_enable;
 /*mmu do not support mbaff*/
 static int force_enable_mmu = 0;
@@ -1628,7 +1631,7 @@ static void alloc_bmmu_buf(struct vdec_h264_hw_s *hw, int i, bool field_flag)
 		hw->buffer_spec[i].canvas_config[0].height = canvas_h;
 		hw->buffer_spec[i].canvas_config[0].block_mode =
 			blkmode;
-		hw->buffer_spec[i].canvas_config[0].endian = 7;
+		hw->buffer_spec[i].canvas_config[0].endian = LITTLE_ENDIAN;
 
 		hw->buffer_spec[i].canvas_config[1].phy_addr =
 				hw->buffer_spec[i].dw_u_v_adr;
@@ -1636,7 +1639,7 @@ static void alloc_bmmu_buf(struct vdec_h264_hw_s *hw, int i, bool field_flag)
 		hw->buffer_spec[i].canvas_config[1].height = canvas_h;
 		hw->buffer_spec[i].canvas_config[1].block_mode =
 			blkmode;
-		hw->buffer_spec[i].canvas_config[1].endian = 7;
+		hw->buffer_spec[i].canvas_config[1].endian = LITTLE_ENDIAN;
 	}
 }
 
@@ -2487,7 +2490,7 @@ static int alloc_one_buf_spec(struct vdec_h264_hw_s *hw, int i, bool field_flag)
 			hw->mb_height << 4;
 		hw->buffer_spec[i].canvas_config[0].block_mode =
 			hw->canvas_mode;
-		hw->buffer_spec[i].canvas_config[0].endian = 0;
+		hw->buffer_spec[i].canvas_config[0].endian = LITTLE_ENDIAN;
 
 		hw->buffer_spec[i].canvas_config[1].phy_addr =
 				hw->buffer_spec[i].u_addr;
@@ -2497,7 +2500,7 @@ static int alloc_one_buf_spec(struct vdec_h264_hw_s *hw, int i, bool field_flag)
 				hw->mb_height << 3;
 		hw->buffer_spec[i].canvas_config[1].block_mode =
 				hw->canvas_mode;
-		hw->buffer_spec[i].canvas_config[1].endian = 0;
+		hw->buffer_spec[i].canvas_config[1].endian = LITTLE_ENDIAN;
 		dpb_print(hw, PRINT_FLAG_VDEC_STATUS,
 		"%s, alloc buf for bufspec%d\n",
 				__func__, i);
@@ -2645,17 +2648,17 @@ static int alloc_one_buf_spec_from_queue(struct vdec_h264_hw_s *hw, int idx)
 static void config_decode_canvas(struct vdec_h264_hw_s *hw, int i)
 {
 	int blkmode = hw->canvas_mode;
-	int endian = 0;
+	int endian = LITTLE_ENDIAN;
 
 	if (blkmode == CANVAS_BLKMODE_LINEAR) {
 		if ((h264_debug_flag & IGNORE_PARAM_FROM_CONFIG) == 0)
-			endian = 7;
+			endian = BIG_ENDIAN;
 		else
-			endian = 0;
+			endian = LITTLE_ENDIAN;
 	}
 
 	if (hw->is_used_v4l)
-		endian = 7;
+		endian = BIG_ENDIAN;
 
 	config_cav_lut_ex(hw->buffer_spec[i].
 		y_canvas_index,
@@ -2759,7 +2762,7 @@ static void config_decode_canvas(struct vdec_h264_hw_s *hw, int i)
 
 static void config_canvas_hevc(struct vdec_h264_hw_s *hw)
 {
-	uint data32 = 0, endian = 0;
+	uint data32 = 0, endian = LITTLE_ENDIAN;
 
 	WRITE_VREG(HEVCD_MCRCC_CTL1, 0x2); // reset mcrcc
 
@@ -2783,7 +2786,7 @@ static void config_canvas_hevc(struct vdec_h264_hw_s *hw)
 	// [5:4] -- address_format 00:linear 01:32x32 10:64x32
 	data32 |= (hw->canvas_mode << 4);
 	if (hw->canvas_mode == CANVAS_BLKMODE_LINEAR)
-		endian = 7;
+		endian = BIG_ENDIAN;
 	data32 |= (1 << 3) | endian;
 	WRITE_VREG(HEVCD_IPP_AXIIF_CONFIG, data32);
 
