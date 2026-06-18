@@ -233,6 +233,7 @@ struct aml_buf_mgr_s {
 	struct aml_buf_config		config;
 
 	/* fbc information */
+	struct mutex			box_mutex;
 	void				*bmmu;
 	void				*mmu;
 	void				*bmmu_dw;

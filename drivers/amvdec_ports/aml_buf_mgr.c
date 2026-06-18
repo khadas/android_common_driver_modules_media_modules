@@ -340,13 +340,21 @@ static int aml_buf_box_init(struct buf_core_mgr_s *bc)
 		struct aml_vcodec_ctx, bm);
 	bool buff_alloc_done = false;
 
-	if (!bm->mmu || !bm->bmmu) {
+	mutex_lock(&bm->box_mutex);
+
+	if (!bm->fbc_array) {
 		bm->fbc_array = vzalloc(sizeof(*bm->fbc_array) * BUF_FBC_NUM_MAX);
-		if (!bm->fbc_array)
+		if (!bm->fbc_array) {
+			mutex_unlock(&bm->box_mutex);
 			return -ENOMEM;
+		}
+	}
+
+	if (!bm->mmu || !bm->bmmu) {
 		if (aml_buf_box_alloc(bm, &bm->mmu, &bm->mmu_1, &bm->bmmu)) {
 			vfree(bm->fbc_array);
 			bm->fbc_array = NULL;
+			mutex_unlock(&bm->box_mutex);
 			return -EINVAL;
 		}
 		buff_alloc_done = true;
@@ -355,10 +363,12 @@ static int aml_buf_box_init(struct buf_core_mgr_s *bc)
 	if (!bm->mmu_dw || !bm->bmmu_dw) {
 		if (vdec_if_get_param(ctx, GET_PARAM_DW_MODE, &dw_mode)) {
 			v4l_dbg(bm->priv, V4L_DEBUG_CODEC_ERROR, "invalid dw_mode\n");
+			mutex_unlock(&bm->box_mutex);
 			return -EINVAL;
 		}
 		if (dw_mode & VDEC_MODE_MMU_DW_MASK) {
 			if (aml_buf_box_alloc(bm, &bm->mmu_dw, &bm->mmu_dw_1, &bm->bmmu_dw)) {
+				mutex_unlock(&bm->box_mutex);
 				return -EINVAL;
 			}
 			buff_alloc_done = true;
@@ -367,8 +377,10 @@ static int aml_buf_box_init(struct buf_core_mgr_s *bc)
 
 	if (buff_alloc_done)
 		v4l_dbg(bm->priv, V4L_DEBUG_CODEC_BUFMGR,
-			"box init, bmmu: %px, mmu: %px, bmmu_dw: %px mmu_dw: %px mmu_1: %px, mmu_dw_1: %px\n",
-			bm->bmmu, bm->mmu, bm->bmmu_dw, bm->mmu_dw, bm->mmu_1, bm->mmu_dw_1);
+			"box init, fbc_array: %px bmmu: %px, mmu: %px, bmmu_dw: %px mmu_dw: %px mmu_1: %px, mmu_dw_1: %px\n",
+			bm->fbc_array, bm->bmmu, bm->mmu, bm->bmmu_dw, bm->mmu_dw, bm->mmu_1, bm->mmu_dw_1);
+
+	mutex_unlock(&bm->box_mutex);
 
 	return 0;
 }
@@ -576,6 +588,9 @@ static void aml_buf_get_frame_cnt(struct aml_buf_mgr_s *bm,
 static void aml_buf_fbc_destroy(struct aml_buf_mgr_s *bm)
 {
 	v4l_dbg(bm->priv, V4L_DEBUG_CODEC_BUFMGR, "%s %d\n", __func__, __LINE__);
+
+	mutex_lock(&bm->box_mutex);
+
 	if (bm->bmmu)
 		decoder_bmmu_box_free(bm->bmmu);
 	if (bm->mmu)
@@ -595,6 +610,8 @@ static void aml_buf_fbc_destroy(struct aml_buf_mgr_s *bm)
 	if (bm->fbc_array)
 		vfree(bm->fbc_array);
 	bm->fbc_array = NULL;
+
+	mutex_unlock(&bm->box_mutex);
 }
 
 static void aml_buf_mgr_destroy(struct kref *kref)
@@ -1329,6 +1346,8 @@ void aml_buf_mgr_update_id(struct aml_buf_mgr_s *bm, int session_id)
 int aml_buf_mgr_init(struct aml_buf_mgr_s *bm, char *name, int id, void *priv)
 {
 	int ret = -1;
+
+	mutex_init(&bm->box_mutex);
 
 	bm->bc.id		= id;
 	bm->bc.name		= name;
