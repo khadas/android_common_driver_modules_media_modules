@@ -12160,7 +12160,7 @@ static irqreturn_t vvp9_isr_thread_fn(int irq, void *data)
 
 		if (!pbi->pic_list_init_done && pbi->vp9_param.p.display_size_present &&
 			(pbi->vp9_param.p.display_width * pbi->vp9_param.p.display_height >
-			pbi->vp9_param.p.width * pbi->vp9_param.p.display_height)) {
+			pbi->vp9_param.p.width * pbi->vp9_param.p.height)) {
 			pbi->frame_width = pbi->vp9_param.p.display_width;
 			pbi->frame_height = pbi->vp9_param.p.display_height;
 		} else {
