@@ -5442,7 +5442,7 @@ void output_pic_display(struct hevc_state_s *hevc, unsigned char flush_flag,
 					pic_display->output_ready = 0;
 				} else {
 					prepare_display_buf (hw_to_vdec(hevc), pic_display);
-					if (ones)
+					if (hevc->first_pic_flag == 0)
 						hevc->first_pic_flag = 1;
 					if (get_dbg_flag(hevc) & H265_DEBUG_BUFMGR) {
 						hevc_print(hevc, 0,
