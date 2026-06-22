@@ -672,15 +672,17 @@ static ssize_t vdec_dbg_export_read(struct file *file,
 	struct vdec_debug_export_core *core =
 		(struct vdec_debug_export_core *)file->private_data;
 	struct vdec_dbg_export_s *export = core->export;
-	struct vdec_dbg_ex_usr *pusr = &export->cur_unit->pusr;
+	struct vdec_dbg_ex_usr *pusr = NULL;
 	int res, ret = 0;
 	ulong src;
+	ulong flags;
 
 	if (core->busy_flag < 0)
 		return 0;
 
-	if (!pusr)
-		return -EFAULT;
+	if (!export->cur_unit)
+		return -ENODATA;
+	pusr = &export->cur_unit->pusr;
 
 	src = (ulong)(((u64)pusr->addr_l) | ((u64)pusr->addr_h << 32));
 
@@ -763,9 +765,12 @@ recycle:
 	return ret;
 
 ret_copy:
+	flags = vdec_export_packet_lock(export);
 	memset(pusr, 0, sizeof(struct vdec_dbg_ex_usr));
 	export->cur_unit = NULL;
 	atomic_set(&export->ue_ready_flag, 0);
+	vdec_export_packet_unlock(export, flags);
+
 	wake_up_interruptible(&export->wblk);
 
 	return ret;
