@@ -3863,9 +3863,6 @@ static void vmpeg12_workspace_init(struct vdec_mpeg12_hw_s *hw)
 		}
 	}
 
-	WRITE_VREG(MREG_CO_MV_START, hw->buf_start);
-	WRITE_VREG(MREG_CC_ADDR, hw->ccbuf_phyAddress);
-
 	return;
 }
 
@@ -4136,6 +4133,10 @@ static int vmpeg12_hw_ctx_restore(struct vdec_mpeg12_hw_s *hw)
 	if (!hw->init_flag)
 		vmpeg12_workspace_init(hw);
 
+	/* config on every run */
+	WRITE_VREG(MREG_CO_MV_START, hw->buf_start);
+	WRITE_VREG(MREG_CC_ADDR, hw->ccbuf_phyAddress);
+
 	if (hw->v4l_params_parsed) {
 		struct vdec_pic_info pic = { 0 };
 
@@ -4152,9 +4153,6 @@ static int vmpeg12_hw_ctx_restore(struct vdec_mpeg12_hw_s *hw)
 			return -1;
 
 		hw->cur_idx = index;
-
-		WRITE_VREG(MREG_CO_MV_START, hw->buf_start);
-		WRITE_VREG(MREG_CC_ADDR, hw->ccbuf_phyAddress);
 
 		for (i = 0; i < hw->buf_num; i++) {
 			if (hw->pics[i].v4l_ref_buf_addr) {
