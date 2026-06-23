@@ -14477,7 +14477,9 @@ int vh265_dec_status(struct vdec_info *vstatus)
 #else
 	struct hevc_state_s *hevc = gHevc;
 #endif
-	int vf_dur = vdec_get_vf_dur();
+	struct aml_vcodec_ctx *ctx =
+		(struct aml_vcodec_ctx *)(hevc->v4l2_ctx);
+	int vf_dur = ctx->duration;
 	if (!hevc)
 		return -1;
 
@@ -14486,8 +14488,7 @@ int vh265_dec_status(struct vdec_info *vstatus)
 	vstatus->frame_height = (hevc->crop_h << hevc->interlace_flag);
 	vf_dur = vf_dur ? vf_dur : hevc->frame_dur;
 	if (vf_dur != 0)
-		vstatus->frame_rate = ((96000 * 10 / vf_dur) % 10) < 5 ?
-				96000 / vf_dur : (96000 / vf_dur +1);
+		vstatus->frame_rate = 96000 / vf_dur;
 	else
 		vstatus->frame_rate = -1;
 	vstatus->error_count = hevc->gvs->error_frame_count;

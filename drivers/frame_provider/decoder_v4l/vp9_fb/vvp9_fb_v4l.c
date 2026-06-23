@@ -12681,7 +12681,8 @@ int vvp9_dec_status(struct vdec_s *vdec, struct vdec_info *vstatus)
 {
 	struct VP9Decoder_s *vp9 =
 		(struct VP9Decoder_s *)vdec->private;
-	int vf_dur = vdec_get_vf_dur();
+	struct aml_vcodec_ctx * ctx = vp9->v4l2_ctx;
+	int vf_dur = ctx->duration;
 
 	if (!vp9)
 		return -1;
@@ -12696,8 +12697,7 @@ int vvp9_dec_status(struct vdec_s *vdec, struct vdec_info *vstatus)
 
 	vf_dur = vf_dur ? vf_dur : vp9->frame_dur;
 	if (vf_dur != 0)
-		vstatus->frame_rate = ((96000 * 10 / vf_dur) % 10) < 5 ?
-				96000 / vf_dur : (96000 / vf_dur +1);
+		vstatus->frame_rate = 96000 / vf_dur;
 	else
 		vstatus->frame_rate = -1;
 	vstatus->error_count = 0;

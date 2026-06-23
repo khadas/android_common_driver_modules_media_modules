@@ -10744,7 +10744,9 @@ int vav1_dec_status(struct vdec_s *vdec, struct vdec_info *vstatus)
 {
 	struct AV1HW_s *av1 =
 		(struct AV1HW_s *)vdec->private;
-	int vf_dur = vdec_get_vf_dur();
+	struct aml_vcodec_ctx *ctx =
+			(struct aml_vcodec_ctx *)(av1->v4l2_ctx);
+	int vf_dur = ctx->duration;
 
 	if (!av1)
 		return -1;

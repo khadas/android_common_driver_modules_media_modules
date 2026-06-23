@@ -9037,7 +9037,9 @@ int vavs3_dec_status(struct vdec_s *vdec, struct vdec_info *vstatus)
 {
 	struct AVS3Decoder_s *dec =
 		(struct AVS3Decoder_s *)vdec->private;
-	int vf_dur = vdec_get_vf_dur();
+	struct aml_vcodec_ctx *ctx =
+			(struct aml_vcodec_ctx *)(dec->v4l2_ctx);
+	int vf_dur = ctx->duration;
 
 	if (!dec)
 		return -1;
@@ -9047,8 +9049,7 @@ int vavs3_dec_status(struct vdec_s *vdec, struct vdec_info *vstatus)
 
 	vf_dur = vf_dur ? vf_dur : dec->frame_dur;
 	if (vf_dur != 0)
-		vstatus->frame_rate = ((96000 * 10 / vf_dur) % 10) < 5 ?
-			96000 / vf_dur : (96000 / vf_dur +1);
+		vstatus->frame_rate = 96000 / vf_dur;
 	else
 		vstatus->frame_rate = -1;
 	vstatus->error_count = 0;

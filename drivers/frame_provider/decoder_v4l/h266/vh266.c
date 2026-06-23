@@ -9345,9 +9345,11 @@ int vh266_dec_status(struct vdec_info *vstatus)
 #else
 	struct hevc_state_s *hevc = gHevc;
 #endif
+	struct aml_vcodec_ctx *ctx =
+			(struct aml_vcodec_ctx *)(hevc->v4l2_ctx);
 	struct vdec_info_statistic_s *vstatistic = container_of(
 		vstatus, struct vdec_info_statistic_s, vstatus);
-	int vf_dur = vdec_get_vf_dur();
+	int vf_dur = ctx->duration;
 	if (!hevc || !vstatistic) {
 		hevc_print(hevc, 0, "param invalid!\n");
 		return -1;
@@ -9359,8 +9361,7 @@ int vh266_dec_status(struct vdec_info *vstatus)
 		(hevc->crop_h << hevc->interlace_flag);
 	vf_dur = vf_dur ? vf_dur : hevc->frame_dur;
 	if (vf_dur != 0)
-		vstatus->frame_rate = ((96000 * 10 / vf_dur) % 10) < 5 ?
-				96000 / vf_dur : (96000 / vf_dur +1);
+		vstatus->frame_rate = 96000 / vf_dur;
 	else
 		vstatus->frame_rate = -1;
 	vstatus->error_count = hevc->gvs->error_frame_count;

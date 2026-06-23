@@ -10583,7 +10583,8 @@ static int dec_status(struct vdec_s *vdec, struct vdec_info *vstatus)
 {
 	u32 ar, ar_tmp;
 	struct vdec_h264_hw_s *hw = (struct vdec_h264_hw_s *)vdec->private;
-	int vf_dur = vdec_get_vf_dur();
+	struct aml_vcodec_ctx *ctx = (struct aml_vcodec_ctx *)(hw->v4l2_ctx);
+	int vf_dur = ctx->duration;
 
 	if (!hw)
 		return -1;
@@ -10599,8 +10600,7 @@ static int dec_status(struct vdec_s *vdec, struct vdec_info *vstatus)
 	vf_dur = vf_dur ? vf_dur : hw->v4l_duration ? hw->v4l_duration : hw->frame_dur;
 	if (vf_dur != 0) {
 		vstatus->frame_dur = vf_dur;
-		vstatus->frame_rate = ((96000 * 10 / vf_dur) % 10) < 5 ?
-			96000 / vf_dur : (96000 / vf_dur +1);
+		vstatus->frame_rate = 96000 / vf_dur;
 	}
 	else
 		vstatus->frame_rate = -1;

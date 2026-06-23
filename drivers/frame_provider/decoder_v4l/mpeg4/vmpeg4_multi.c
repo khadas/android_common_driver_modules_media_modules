@@ -2413,7 +2413,8 @@ static int dec_status(struct vdec_s *vdec, struct vdec_info *vstatus)
 {
 	struct vdec_mpeg4_hw_s *hw =
 		(struct vdec_mpeg4_hw_s *)vdec->private;
-	int vf_dur = vdec_get_vf_dur();
+	struct aml_vcodec_ctx * v4l2_ctx = hw->v4l2_ctx;
+	int vf_dur = v4l2_ctx->duration;
 
 	if (!hw)
 		return -1;
@@ -2422,8 +2423,7 @@ static int dec_status(struct vdec_s *vdec, struct vdec_info *vstatus)
 	vstatus->frame_height = hw->frame_height;
 	vf_dur = vf_dur ? vf_dur : hw->frame_dur;
 	if (0 != vf_dur)
-		vstatus->frame_rate = ((DURATION_UNIT * 10 / vf_dur) % 10) < 5 ?
-		DURATION_UNIT / vf_dur : (DURATION_UNIT / vf_dur +1);
+		vstatus->frame_rate = 96000 / vf_dur;
 	else
 		vstatus->frame_rate = -1;
 	vstatus->error_count = READ_VREG(MP4_ERR_COUNT);

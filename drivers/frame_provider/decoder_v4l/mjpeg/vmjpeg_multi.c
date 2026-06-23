@@ -993,7 +993,9 @@ static int vmjpeg_vf_states(struct vframe_states *states, void *op_arg)
 static int vmjpeg_dec_status(struct vdec_s *vdec, struct vdec_info *vstatus)
 {
 	struct vdec_mjpeg_hw_s *hw = (struct vdec_mjpeg_hw_s *)vdec->private;
-	int vf_dur = vdec_get_vf_dur();
+	struct aml_vcodec_ctx *ctx =
+			(struct aml_vcodec_ctx *)(hw->v4l2_ctx);
+	int vf_dur = ctx->duration;
 
 	if (!hw)
 		return -1;
