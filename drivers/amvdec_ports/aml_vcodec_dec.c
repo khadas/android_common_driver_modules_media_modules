@@ -5239,8 +5239,7 @@ static void aml_ubuf_queue_del(struct aml_vcodec_ctx *ctx)
 				list_del(&ubuf0->node);
 				v4l_dbg(ctx, V4L_DEBUG_CODEC_BUFMGR,
 				"uvm buffer del, ubuf:%px vb:%d, dbuf:%px, addr:%lx ino:%lu\n",
-				ubuf0, ubuf0->index, ubuf0->dbuf, ubuf0->addr,
-				file_inode(ubuf0->dbuf->file)->i_ino);
+				ubuf0, ubuf0->index, ubuf0->dbuf, ubuf0->addr, ubuf0->ino);
 		}
 	}
 	mutex_unlock(&ctx->ubuf_lock);
@@ -5255,8 +5254,7 @@ static void aml_uvm_buf_free(void *arg)
 
 	v4l_dbg(ctx, V4L_DEBUG_CODEC_BUFMGR,
 		"%s, ubuf %px, vb:%d, dbuf:%px, ino:%lu\n",
-		__func__, ubuf, ubuf->index, ubuf->dbuf,
-		file_inode(ubuf->dbuf->file)->i_ino);
+		__func__, ubuf, ubuf->index, ubuf->dbuf, ubuf->ino);
 
 	aml_buf_release_dma(&ctx->bm, (ulong)ubuf->dbuf);
 	aml_buf_detach(&ctx->bm, (ulong)ubuf->dbuf);
@@ -5292,6 +5290,7 @@ int aml_uvm_buff_attach(struct vb2_buffer * vb)
 	ubuf->addr	= get_addr(vb, 0);
 	ubuf->dbuf	= dbuf;
 	ubuf->ref	= &ctx->ctx_ref;
+	ubuf->ino	= file_inode(ubuf->dbuf->file)->i_ino;
 	am_buf->uvm_buf = (void *)ubuf;
 
 	u_info.type	= VF_PROCESS_DECODER;

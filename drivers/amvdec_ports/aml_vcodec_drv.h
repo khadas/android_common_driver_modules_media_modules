@@ -756,6 +756,7 @@ struct internal_comp_buf {
  * @ref		: reference of v4ldec context.
  * @dma		: dma buf of associated with vb.
  * @node	: node to uvm buffer queue.
+ * @ino		: ino of the dma buffer.
  */
 struct aml_uvm_buff_ref {
 	int		index;
@@ -763,6 +764,7 @@ struct aml_uvm_buff_ref {
 	struct kref	*ref;
 	struct dma_buf	*dbuf;
 	struct list_head node;
+	ulong		ino;
 };
 
 /*
