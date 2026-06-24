@@ -1373,6 +1373,7 @@ int aml_avbc_wrapper_init(void **pwrapper, void *para)
 			break;
 		case AM_MESON_CPU_MAJOR_ID_T6W:
 		case AM_MESON_CPU_MAJOR_ID_T6X:
+		case AM_MESON_CPU_MAJOR_ID_A9:
 			avbcd_work_mode = AVBCD_HARDWARE_STANDARD_MODE;
 			break;
 		default:
