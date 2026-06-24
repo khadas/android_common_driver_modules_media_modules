@@ -2353,7 +2353,7 @@ static irqreturn_t vmvc1_isr_thread_handler(struct vdec_s *vdec, int irq)
 
 		WRITE_VREG(DECODE_STATUS, 0);
 		return IRQ_HANDLED;
-	} else if (status_reg == DECODE_STATUS_PIC_SKIPPED) {//PIC Skipped
+	} else if (status_reg == DECODE_STATUS_PIC_SKIPPED) {
 		vc1_print(DECODE_ID(hw), VC1_DEBUG_DETAIL,"%s: DECODE_STATUS_PIC_SKIPPED timestamp %llu\n",
 				__func__, ctx->current_timestamp);
 		vdec_v4l_post_error_frame_event(ctx);
@@ -2363,14 +2363,26 @@ static irqreturn_t vmvc1_isr_thread_handler(struct vdec_s *vdec, int irq)
 		vdec_schedule_work(&hw->work);
 		return IRQ_HANDLED;
 	} else if (status_reg == DECODE_STATUS_PIC_DONE) {
-		struct pic_info_t *new_pic = &(hw->pics[hw->decoding_index]);
+		struct pic_info_t *new_pic = NULL;
+		u32 index = hw->decoding_index;
+
+		if (index >= hw->vf_buf_num_used) {
+			vc1_print(DECODE_ID(hw), 0, "vc1: invalid buf index: %d\n", index);
+			vc1_buf_ref_process_for_exception(hw);
+			vdec_v4l_post_error_frame_event(ctx);
+			hw->dec_result = DEC_RESULT_DONE;
+			vdec_schedule_work(&hw->work);
+			return IRQ_HANDLED;
+		}
+
+		new_pic = &(hw->pics[index]);
 		picture_type = hw->new_type;
 
 		vdec_profile(vdec, VDEC_PROFILE_DECODED_FRAME, CORE_MASK_VDEC_1);
 
 		vc1_print(DECODE_ID(hw), VC1_DEBUG_DETAIL,
-			"%s DECODE_STATUS_PIC_DONE, picture_type %d, decoding_index %d, bit_cnt=0x%x/0x%x\n",
-			__func__, picture_type, hw->decoding_index, READ_VREG(VIFF_BIT_CNT), (READ_VREG(VIFF_BIT_CNT) >> 3));
+			"%s DECODE_STATUS_PIC_DONE, picture_type %d, index %d, bit_cnt=0x%x/0x%x\n",
+			__func__, picture_type, index, READ_VREG(VIFF_BIT_CNT), (READ_VREG(VIFF_BIT_CNT) >> 3));
 
 #ifdef T6D_PRINT_CRC
 		t6d_crc_print(hw);
@@ -2447,7 +2459,7 @@ static irqreturn_t vmvc1_isr_thread_handler(struct vdec_s *vdec, int irq)
 		new_pic->offset = READ_VREG(VC1_OFFSET_REG);
 		new_pic->repeat_cnt = READ_VREG(VC1_REPEAT_COUNT);
 		//new_pic->buffer_info = reg;
-		new_pic->index = hw->decoding_index;
+		new_pic->index = index;
 		//new_pic->decode_pic_count = decode_pic_count;
 		new_pic->picture_type = picture_type;
 
@@ -2480,10 +2492,10 @@ static irqreturn_t vmvc1_isr_thread_handler(struct vdec_s *vdec, int irq)
 
 		if (hw->throw_pb_flag && picture_type != I_PICTURE) {
 			vc1_print(DECODE_ID(hw), VC1_DEBUG_DETAIL,
-				"%s: decoding_index %d, throwing picture with type of %d, timestamp %llu\n",
-				__func__, hw->decoding_index, picture_type, ctx->current_timestamp);
+				"%s: index %d, throwing picture with type of %d, timestamp %llu\n",
+				__func__, index, picture_type, ctx->current_timestamp);
 
-			WRITE_VREG(VC1_BUFFERIN, ~(1 << hw->decoding_index));
+			WRITE_VREG(VC1_BUFFERIN, ~(1 << index));
 
 			vdec_v4l_post_error_frame_event(ctx);
 			vc1_buf_ref_process_for_exception(hw);
@@ -2492,9 +2504,9 @@ static irqreturn_t vmvc1_isr_thread_handler(struct vdec_s *vdec, int irq)
 
 			if ((picture_type == I_PICTURE) ||
 				(picture_type == P_PICTURE)) {
-				out_buf_index = update_reference(hw, hw->decoding_index);
+				out_buf_index = update_reference(hw, index);
 			} else {
-				out_buf_index = hw->decoding_index;
+				out_buf_index = index;
 
 				/* drop b frame before reference pic ready */
 				if (hw->refs[0] == -1) {
