@@ -8514,9 +8514,12 @@ static ssize_t level_idc_show(KV_CLASS_CONST struct class *class, KV_CLASS_ATTR_
 static ssize_t dos_dev_info_show(KV_CLASS_CONST struct class *class,
 	KV_CLASS_ATTR_CONST struct class_attribute *attr, char *buf)
 {
+	char *pbuf = buf;
+	pbuf += sprintf(pbuf, "chip id: 0x%x\n", get_cpu_major_id());
+
 	pr_dos_infos();   //dos_info_debug();
 
-	return 0;
+	return pbuf - buf;
 }
 
 static ssize_t axi_monitor_show(KV_CLASS_CONST struct class *class,
