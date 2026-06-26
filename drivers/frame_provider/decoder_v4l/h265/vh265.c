@@ -131,7 +131,7 @@
 
 #define PTS_MODE_SWITCHING_THRESHOLD           3
 #define PTS_MODE_SWITCHING_RECOVERY_THRESHOLD 3
-
+#define CSD_LOAD_ERR_CNT_THRESHOLD 3
 #define DUR2PTS(x) ((x)*90/96)
 
 #define MAX_SIZE_8K (8192 * 4608)
@@ -2086,6 +2086,7 @@ struct hevc_state_s {
 	bool first_slice_in_bitstream;
 	u32 m_pocCRA;
 	u32 m_associatedIRAPType;
+	u32 csd_load_err_cnt;
 } /*hevc_stru_t */;
 
 struct hevc_RPS_s {
@@ -8123,6 +8124,7 @@ static int hevc_slice_segment_header_process(struct hevc_state_s *hevc,
 			dbg_skip_flag = 1;
 
 		hevc->decode_idx++;
+		hevc->csd_load_err_cnt = 0;
 		ret = update_tile_info(hevc, pic_width_cu, pic_height_cu,
 						 sao_mem_unit, rpm_param);
 		if (ret < 0) {
@@ -13040,6 +13042,8 @@ static irqreturn_t vh265_isr_thread_fn(int irq, void *data)
 				hevc->last_dec_result != DEC_RESULT_UNFINISH))
 				vdec_v4l_post_error_frame_event(ctx);
 			hevc->dec_result = DEC_RESULT_ERROR_DATA;
+			if (READ_VREG(HEVC_SHIFT_BYTE_COUNT) == hevc->start_shift_bytes)
+				hevc->csd_load_err_cnt++;
 			vh265_buf_ref_process_for_exception(hevc);
 			amhevc_stop();
 			vdec_schedule_work(&hevc->work);
@@ -17112,8 +17116,14 @@ static void run(struct vdec_s *vdec, unsigned long mask,
 	}
 #endif
 	WRITE_VREG(HEVC_DECODE_SIZE, r);
-	if (is_vcpu_clk_set())
-		WRITE_VREG(HEVC_DECODE_COUNT, hevc->decode_idx);
+
+	if (hevc->csd_load_err_cnt >= CSD_LOAD_ERR_CNT_THRESHOLD) {
+		WRITE_VREG(HEVC_DECODE_COUNT, 0);
+	} else {
+		if (is_vcpu_clk_set())
+			WRITE_VREG(HEVC_DECODE_COUNT, hevc->decode_idx);
+	}
+
 	hevc->init_flag = 1;
 	hevc->check_suffix_data = false;
 	hevc->lcu_skip_cnt = 0;
@@ -17226,7 +17236,7 @@ static void reset(struct vdec_s *vdec)
 #endif
 
 	hevc->dec_result = DEC_RESULT_NONE;
-
+	hevc->csd_load_err_cnt = 0;
 	hevc_print(hevc, PRINT_FLAG_VDEC_DETAIL, "%s\n", __func__);
 }
 
@@ -17813,7 +17823,7 @@ static int ammvdec_h265_probe(struct platform_device *pdev)
 	hevc->wait_more_buf = false;
 	hevc->init_set_dw_flag = false;
 	hevc->mmu_enable = 0;
-
+	hevc->csd_load_err_cnt = 0;
 	/*
 	 *hevc->mc_buf_spec.buf_end = pdata->mem_end + 1;
 	 *for (i = 0; i < WORK_BUF_SPEC_NUM; i++)
