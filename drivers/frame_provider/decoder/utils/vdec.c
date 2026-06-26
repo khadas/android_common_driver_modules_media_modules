@@ -2890,7 +2890,6 @@ int vdec_prepare_input(struct vdec_s *vdec, struct vframe_chunk_s **p)
 					/* sync with front end */
 					vdec_sync_input_read(vdec);
 					vdec_sync_input_write(vdec);
-					pr_info("%s, set_endian, %d\n",__func__, vdec->vbuf.no_parser);
 					shift_byte = scatter_input_get_shift_byte(vdec->scatter_input_ctx);
 					wp = scatter_input_get_wp(vdec->scatter_input_ctx);
 				} else {
@@ -3002,7 +3001,6 @@ int vdec_prepare_input(struct vdec_s *vdec, struct vframe_chunk_s **p)
 					fifo_len = READ_VREG(HEVC_SCATTER_MAP_FIFO_LEVEL) & 0x3fff;
 					shift_byte = scatter_input_get_shift_byte(vdec->scatter_input_ctx);
 					wp = scatter_input_get_wp(vdec->scatter_input_ctx);
-					pr_info("%s, set_endian, %d\n",__func__, vdec->vbuf.no_parser);
 				} else {
 					WRITE_VREG(VLD_MEM_VIFIFO_START_PTR,
 					input->start);

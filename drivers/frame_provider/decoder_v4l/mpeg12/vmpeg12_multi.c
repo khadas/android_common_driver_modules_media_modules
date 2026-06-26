@@ -4912,6 +4912,8 @@ void (*callback)(struct vdec_s *, void *, int),
 
 		WRITE_VREG(VIFF_BIT_CNT, size * 8);
 		hw->start_bit_cnt = size * 8;
+		if (vdec->is_scatter_input_mode)
+			vdec->scatter_input_ctx->start_decode_byte = size;
 	}
 	if (vdec_frame_based(vdec) && !(vdec_secure(vdec) || vdec_dmabuf(vdec) || vdec->is_scatter_input_mode)) {
 		/* HW needs padding (NAL start) for frame ending */

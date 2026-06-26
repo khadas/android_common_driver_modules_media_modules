@@ -461,6 +461,7 @@ continue_init:
 	this_ctx->old_rp = 0;
 	this_ctx->is_wrap = false;
 	this_ctx->last_dump_wp = 0;
+	this_ctx->start_decode_byte = 0;
 	SCATTER_INPUT_LOG(SCATTER_INPUT_LOG_DEBUG, "scatter input ctx inited.\n");
 	return 0;
 }
@@ -584,6 +585,7 @@ void scatter_input_set_enable(bool enable)
 	SET_VREG_MASK(HEVC_SCATTER_MANUAL_CONTROL, 1 << 31);
 	SCATTER_INPUT_LOG(SCATTER_INPUT_LOG_INFO,"set scatter_input enable:%d.\n", enable);
 }
+EXPORT_SYMBOL(scatter_input_set_enable);
 
 int scatter_input_set_prefix(struct scatter_input_ctx_t* this_ctx)
 {
@@ -621,10 +623,22 @@ EXPORT_SYMBOL(scatter_input_get_shift_byte);
 
 void scatter_input_set_shift_byte(struct scatter_input_ctx_t* this_ctx, __u32 shift_byte)
 {
-	__u32 cur_used_data_size = shift_byte - this_ctx->prev_used_data_size;
-	this_ctx->shift_byte += cur_used_data_size;
-	this_ctx->prev_used_data_size = shift_byte;
-	SCATTER_INPUT_LOG(SCATTER_INPUT_LOG_DEBUG,"shift_byte:%u, total:0x%llx\n", shift_byte, this_ctx->shift_byte);
+	__u32 cur_used_data_size = 0;
+	if (this_ctx->vdec->format == VFORMAT_MPEG12 ) {
+		if (this_ctx->start_decode_byte == 0)
+			return;
+		shift_byte = this_ctx->start_decode_byte - (READ_VREG(VIFF_BIT_CNT) >> 3);
+		this_ctx->shift_byte += shift_byte;
+		SCATTER_INPUT_LOG(SCATTER_INPUT_LOG_DEBUG,"mpeg2 work around  this_ctx->shift_byte:%llu, shift_byte:%u, pre:%u, %x\n",
+			this_ctx->shift_byte, shift_byte, this_ctx->start_decode_byte , READ_VREG(VIFF_BIT_CNT));
+		this_ctx->start_decode_byte = 0;
+	} else {
+		cur_used_data_size = shift_byte - this_ctx->prev_used_data_size;
+		this_ctx->shift_byte += cur_used_data_size;
+		this_ctx->prev_used_data_size = shift_byte;
+		SCATTER_INPUT_LOG(SCATTER_INPUT_LOG_DEBUG,"shift_byte:%u, total:0x%llx\n",
+			shift_byte, this_ctx->shift_byte);
+	}
 }
 EXPORT_SYMBOL(scatter_input_set_shift_byte);
 
@@ -651,7 +665,7 @@ __u64 scatter_input_get_data_level(struct scatter_input_ctx_t* this_ctx, __u32 w
 	}else {
 		wp = wp - 1;
 	}
-	SCATTER_INPUT_LOG(SCATTER_INPUT_LOG_DEBUG, "level:%llx, shift_byte: %llx\n", this_ctx->map[wp].data_level - shift_byte, shift_byte);
+	SCATTER_INPUT_LOG(SCATTER_INPUT_LOG_DEBUG, "level:%llx, shift_byte: %llx\n", this_ctx->map[wp].data_level, shift_byte);
 	return this_ctx->map[wp].data_level > shift_byte ? this_ctx->map[wp].data_level - shift_byte : 0;
 }
 EXPORT_SYMBOL(scatter_input_get_data_level);

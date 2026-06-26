@@ -81,6 +81,7 @@ struct scatter_input_ctx_t{
 	unsigned long padding_mem_handle;
 	bool need_hw_padding;
 	__u32 last_dump_wp; // used for data dump
+	u32 start_decode_byte;
 	// the follow filed used in stream mode
 	__u64 shift_byte;
 	__u64 data_level;

@@ -1265,6 +1265,9 @@ static void vmpeg4_prepare_input(struct vdec_mpeg4_hw_s *hw)
 	if (chunk == NULL)
 		return;
 
+	if (is_support_scatter_input())
+		scatter_input_set_enable(vdec->is_scatter_input_mode);
+
 	/* full reset to HW input */
 	WRITE_VREG(VLD_MEM_VIFIFO_CONTROL, 0);
 
@@ -1279,37 +1282,60 @@ static void vmpeg4_prepare_input(struct vdec_mpeg4_hw_s *hw)
 	 * based on input->type and input->target
 	 */
 	if (input_frame_based(input)) {
-		block = chunk->block;
+		if (vdec->is_scatter_input_mode) {
+			struct scatter_map_update_params param = {0};
+			param.pack = chunk->scatter_input_data_package;
+			param.offset = hw->chunk_offset;
+			dummy = vdec->scatter_input_ctx->map_ops->scatter_input_write_data_to_device(vdec->scatter_input_ctx, &param);
+			WRITE_VREG(HEVC_STREAM_START_ADDR, vdec->scatter_input_ctx->map_start_phy_addr);
+			WRITE_VREG(HEVC_STREAM_END_ADDR, vdec->scatter_input_ctx->map_start_phy_addr + SCATTER_INPUT_MAP_SIZE);
+			WRITE_VREG(HEVC_STREAM_RD_PTR, vdec->scatter_input_ctx->map_start_phy_addr);
+			WRITE_VREG(HEVC_STREAM_WR_PTR, vdec->scatter_input_ctx->map_start_phy_addr);
+			SET_VREG_MASK(HEVC_STREAM_CONTROL, 7 << 4);
+			SET_VREG_MASK(HEVC_SCATTER_CONTROL, 7 << 28); //scatter endian
+			WRITE_VREG(VLD_MEM_VIFIFO_CONTROL, 1);
+			WRITE_VREG(VLD_MEM_VIFIFO_CONTROL, 0);
 
-		WRITE_VREG(VLD_MEM_VIFIFO_START_PTR, block->start);
-		WRITE_VREG(VLD_MEM_VIFIFO_END_PTR, block->start +
-				block->size - 8);
-		WRITE_VREG(VLD_MEM_VIFIFO_CURR_PTR,
-				round_down(block->start + hw->chunk_offset,
+			SCATTER_SET_WP(HEVC_SCATTER_CONTROL, dummy);
+			SET_VREG_MASK(HEVC_PARSER_INT_STATUS, 1 << 8); //disable map empty
+
+			WRITE_VREG(VLD_MEM_VIFIFO_BUF_CNTL, 3);
+			WRITE_VREG(VLD_MEM_VIFIFO_BUF_CNTL, 2);
+
+			WRITE_VREG(VLD_MEM_VIFIFO_CONTROL,
+				(0x1 << 16) | (1<<10));
+		} else {
+			block = chunk->block;
+
+			WRITE_VREG(VLD_MEM_VIFIFO_START_PTR, block->start);
+			WRITE_VREG(VLD_MEM_VIFIFO_END_PTR, block->start +
+					block->size - 8);
+			WRITE_VREG(VLD_MEM_VIFIFO_CURR_PTR,
+					round_down(block->start + hw->chunk_offset,
+						VDEC_FIFO_ALIGN));
+
+			WRITE_VREG(VLD_MEM_VIFIFO_CONTROL, 1);
+			WRITE_VREG(VLD_MEM_VIFIFO_CONTROL, 0);
+
+			/* set to manual mode */
+			WRITE_VREG(VLD_MEM_VIFIFO_BUF_CNTL, 2);
+			WRITE_VREG(VLD_MEM_VIFIFO_RP,
+					round_down(block->start + hw->chunk_offset,
+						VDEC_FIFO_ALIGN));
+			dummy = hw->chunk_offset + hw->chunk_size +
+				VLD_PADDING_SIZE;
+			if (dummy >= block->size)
+				dummy -= block->size;
+			WRITE_VREG(VLD_MEM_VIFIFO_WP,
+				round_down(block->start + dummy,
 					VDEC_FIFO_ALIGN));
 
-		WRITE_VREG(VLD_MEM_VIFIFO_CONTROL, 1);
-		WRITE_VREG(VLD_MEM_VIFIFO_CONTROL, 0);
+			WRITE_VREG(VLD_MEM_VIFIFO_BUF_CNTL, 3);
+			WRITE_VREG(VLD_MEM_VIFIFO_BUF_CNTL, 2);
 
-		/* set to manual mode */
-		WRITE_VREG(VLD_MEM_VIFIFO_BUF_CNTL, 2);
-		WRITE_VREG(VLD_MEM_VIFIFO_RP,
-				round_down(block->start + hw->chunk_offset,
-					VDEC_FIFO_ALIGN));
-		dummy = hw->chunk_offset + hw->chunk_size +
-			VLD_PADDING_SIZE;
-		if (dummy >= block->size)
-			dummy -= block->size;
-		WRITE_VREG(VLD_MEM_VIFIFO_WP,
-			round_down(block->start + dummy,
-				VDEC_FIFO_ALIGN));
-
-		WRITE_VREG(VLD_MEM_VIFIFO_BUF_CNTL, 3);
-		WRITE_VREG(VLD_MEM_VIFIFO_BUF_CNTL, 2);
-
-		WRITE_VREG(VLD_MEM_VIFIFO_CONTROL,
-			(0x11 << 16) | (1<<10) | (7<<3));
-
+			WRITE_VREG(VLD_MEM_VIFIFO_CONTROL,
+				(0x11 << 16) | (1<<10) | (7<<3));
+		}
 	}
 }
 

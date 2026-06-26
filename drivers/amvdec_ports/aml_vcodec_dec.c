@@ -4614,7 +4614,7 @@ static int vb2ops_vdec_queue_setup(struct vb2_queue *vq,
 			if (!V4L2_TYPE_IS_OUTPUT(vq->type) &&
 				(vq->memory == VB2_MEMORY_MMAP))
 				alloc_devs[i] = v4l_get_dev_from_codec_mm();
-			else if (vq->memory == VB2_MEMORY_MMAP || vq->memory == VB2_MEMORY_USERPTR)
+			else if (vq->memory == VB2_MEMORY_MMAP || ctx->ada_ctx->vdec->is_scatter_input_mode)
 				dma_coerce_mask_and_coherent(alloc_devs[i], DMA_BIT_MASK(64));
 		}
 	} else {
@@ -4650,7 +4650,7 @@ static int vb2ops_vdec_queue_setup(struct vb2_queue *vq,
 				else
 					sizes[i] = q_data->sizeimage[i];
 
-				if (vq->memory == VB2_MEMORY_MMAP || vq->memory == VB2_MEMORY_USERPTR)
+				if (vq->memory == VB2_MEMORY_MMAP || ctx->ada_ctx->vdec->is_scatter_input_mode)
 					dma_coerce_mask_and_coherent(alloc_devs[i], DMA_BIT_MASK(64));
 			} else
 				alloc_devs[i] = v4l_get_dev_from_codec_mm();
