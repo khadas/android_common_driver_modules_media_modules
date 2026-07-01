@@ -58,6 +58,8 @@
 			 (1 << 25) | (0 << 16) | (1 << 24) | \
 			 (0xffff & READ_HHI_REG(HHI_VDEC_CLK_CNTL)))
 
+#define HCODEC_ASSIST_AXIADDR_PREFIX  0x106e
+
 #define jpegenc_clock_enable(level) \
 	do { \
 		if (level == 0)  \
@@ -155,7 +157,7 @@ enum jpegenc_frame_fmt_e {
 };
 
 struct Jpegenc_Buff_s {
-	u32 buf_start;
+	ulong buf_start;
 	u32 buf_size;
 };
 
@@ -208,7 +210,7 @@ struct jpegenc_request_s {
 };
 
 struct jpegenc_meminfo_s {
-	u32 buf_start;
+	ulong buf_start;
 	u32 buf_size;
 	u8 cur_buf_lev;
 
@@ -225,17 +227,17 @@ struct jpegenc_wq_s {
 	u32 headbytes;
 	u32 output_size;
 
-	u32 buf_start;
+	ulong buf_start;
 	u32 buf_size;
 
-	u32 InputBuffStart;
-	u32 InputBuffEnd;
+	ulong InputBuffStart;
+	ulong InputBuffEnd;
 
-	u32 AssistStart;
-	u32 AssistEnd;
+	ulong AssistStart;
+	ulong AssistEnd;
 
-	u32 BitstreamStart;
-	u32 BitstreamEnd;
+	ulong BitstreamStart;
+	ulong BitstreamEnd;
 	void __iomem *AssiststreamStartVirtAddr;
 
 	u32 max_width;

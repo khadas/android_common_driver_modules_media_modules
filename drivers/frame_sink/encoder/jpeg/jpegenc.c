@@ -755,7 +755,7 @@ static void jpeg_enc_clk_disable(struct jpeg_enc_clks *clks)
     }
 }
 
-static void dma_flush(u32 buf_start, u32 buf_size);
+static void dma_flush(ulong buf_start, u32 buf_size);
 
 static s32 zigzag(s32 i)
 {
@@ -2546,7 +2546,7 @@ static s32 jpegenc_buffspec_init(struct jpegenc_wq_s *wq)
         /* input dct buffer config */
         wq->InputBuffStart = wq->buf_start + gJpegenc.mem.bufspec->input.buf_start;
         wq->InputBuffEnd = wq->InputBuffStart + gJpegenc.mem.bufspec->input.buf_size - 1;
-        jenc_pr(LOG_INFO, "InputBuffStart is 0x%x\n", wq->InputBuffStart);
+        jenc_pr(LOG_INFO, "InputBuffStart is 0x%lx\n", wq->InputBuffStart);
 
         /* assist stream buffer config */
         wq->AssistStart =  wq->buf_start + gJpegenc.mem.bufspec->assist.buf_start;
@@ -2554,7 +2554,7 @@ static s32 jpegenc_buffspec_init(struct jpegenc_wq_s *wq)
         /* output stream buffer config */
         wq->BitstreamStart =  wq->buf_start + gJpegenc.mem.bufspec->bitstream.buf_start;
         wq->BitstreamEnd = wq->BitstreamStart + gJpegenc.mem.bufspec->bitstream.buf_size - 1;
-        jenc_pr(LOG_INFO, "BitstreamStart is 0x%x\n", wq->BitstreamStart);
+        jenc_pr(LOG_INFO, "BitstreamStart is 0x%lx\n", wq->BitstreamStart);
 
         wq->AssiststreamStartVirtAddr = phys_to_virt(wq->AssistStart);
         jenc_pr(LOG_INFO, "AssiststreamStartVirtAddr is %p\n", wq->AssiststreamStartVirtAddr);
@@ -2597,9 +2597,9 @@ static void mfdin_basic_jpeg(
     int mfdin_canvas0_blkmode,
     int mfdin_canvas1_blkmode,
     int mfdin_canvas2_blkmode,
-    int mfdin_canvas0_addr,
-    int mfdin_canvas1_addr,
-    int mfdin_canvas2_addr,
+    ulong mfdin_canvas0_addr,
+    ulong mfdin_canvas1_addr,
+    ulong mfdin_canvas2_addr,
     int mfdin_canvas_bias,
     bool mfdin_big_endian)
 {
@@ -2804,7 +2804,7 @@ static int file_write(struct file *file, unsigned long long offset, unsigned cha
     return 0;
 }
 
-static s32 dump_raw_input(struct jpegenc_wq_s *wq, u32 y_addr, u32 u_addr, u32 v_addr) {
+static s32 dump_raw_input(struct jpegenc_wq_s *wq, ulong y_addr, ulong u_addr, ulong v_addr) {
     u32 canvas_w, picsize_y;
     struct file *filp;
 
@@ -2833,11 +2833,11 @@ static s32 set_jpeg_input_format(struct jpegenc_wq_s *wq,
     u8 oformat = JPEGENC_MAX_FRAME_FMT;
     u8 r2y_en = 0;
     u32 picsize_x = 0, picsize_y = 0;
-    u32 input = cmd->src;
+    ulong input = cmd->src;
     u8 ifmt_extra = 0;
     int mfdin_canvas0_stride = 0, mfdin_canvas1_stride = 0, mfdin_canvas2_stride = 0;
     int mfdin_canvas0_blkmode = 0, mfdin_canvas1_blkmode = 0, mfdin_canvas2_blkmode = 0;
-    int mfdin_canvas0_addr = 0, mfdin_canvas1_addr = 0, mfdin_canvas2_addr = 0;
+    ulong mfdin_canvas0_addr = 0, mfdin_canvas1_addr = 0, mfdin_canvas2_addr = 0;
     int mfdin_canvas_height = 0;
     int mfdin_canvas_bias = 0;
     bool mfdin_big_endian = false;
@@ -2848,9 +2848,9 @@ static s32 set_jpeg_input_format(struct jpegenc_wq_s *wq,
     bool find = false;
     u32 cached = 0;
 
-    u32 input_y = 0;
-    u32 input_u = 0;
-    u32 input_v = 0;
+    ulong input_y = 0;
+    ulong input_u = 0;
+    ulong input_v = 0;
 
 #ifdef CONFIG_AMLOGIC_MEDIA_CANVAS
     u32 canvas_w = 0;
@@ -2898,8 +2898,8 @@ static s32 set_jpeg_input_format(struct jpegenc_wq_s *wq,
             //if (find && cached)
             if (find)
                 dma_flush(
-                    (u32)buf.phys_addr,
-                    (u32)buf.size);
+                    (ulong)buf.phys_addr,
+                    buf.size);
             }
         }
 
@@ -3061,7 +3061,7 @@ static s32 set_jpeg_input_format(struct jpegenc_wq_s *wq,
                     mfdin_canvas2_addr = input + mfdin_canvas0_stride * mfdin_canvas_height +
                             mfdin_canvas0_stride * mfdin_canvas_height / 4;
                 }
-                jenc_pr(LOG_INFO, "%x:%x:%x, mfdin_canvas0_stride=%d, mfdin_canvas1_stride=%d, mfdin_canvas2_stride=%d, mfdin_canvas_height=%d\n",
+                jenc_pr(LOG_INFO, "%lx:%lx:%lx, mfdin_canvas0_stride=%d, mfdin_canvas1_stride=%d, mfdin_canvas2_stride=%d, mfdin_canvas_height=%d\n",
                     mfdin_canvas0_addr, mfdin_canvas1_addr, mfdin_canvas2_addr,
                     mfdin_canvas0_stride,
                     mfdin_canvas1_stride,
@@ -3918,6 +3918,33 @@ void jpegenc_reset(void)
     READ_VREG(DOS_SW_RESET1);
 }
 
+void jpegenc_set_34bit(void)
+{
+    struct jpegenc_wq_s *wq;
+    u32 mfdin_addr_h, addr_h;
+
+    wq = &gJpegenc.wq;
+    if (wq->buf_start > 0xFFFFFFFFULL)
+        addr_h = (wq->buf_start >> 32) & 0x3;
+    else
+        addr_h = 0x0;
+
+    if (wq->cmd.type == JPEGENC_DMA_BUFF) {
+        if ((unsigned long)wq->cmd.dma_cfg[0].paddr > 0xFFFFFFFFULL)
+            mfdin_addr_h = ((unsigned long)wq->cmd.dma_cfg[0].paddr >> 32) & 0x3;
+        else
+            mfdin_addr_h = 0x0;
+    } else
+        mfdin_addr_h = addr_h;
+
+    if ((get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T7)  || (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_S5) || \
+        (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_A9)) {
+        //vlc--[7:6]  mfdin--[5:4]  lmem--[3:2]  imem---[1:0]
+        jenc_pr(LOG_INFO, "jpegenc_set_34bit addr_h: 0x%x, mfdin_addr_h: 0x%x\n", addr_h, mfdin_addr_h);
+        WRITE_VREG(HCODEC_ASSIST_AXIADDR_PREFIX, addr_h << 0 | addr_h << 2 | mfdin_addr_h << 4 | addr_h << 6);
+    }
+}
+
 static s32 jpegenc_init(void)
 {
     jpegenc_poweron(clock_level);
@@ -4092,6 +4119,8 @@ static void jpegenc_start_cmd(struct jpegenc_wq_s *wq)
 
     jpegenc_reset();
 
+    jpegenc_set_34bit();
+
     set_jpeg_input_format(wq, &wq->cmd);
 
     init_jpeg_encoder(wq);
@@ -4140,13 +4169,13 @@ static void jpegenc_stop(void)
     jenc_pr(LOG_INFO, "jpegenc_stop\n");
 }
 
-static void dma_flush(u32 buf_start, u32 buf_size)
+static void dma_flush(ulong buf_start, u32 buf_size)
 {
     dma_sync_single_for_device(&gJpegenc.this_pdev->dev,
         buf_start, buf_size, DMA_TO_DEVICE);
 }
 
-static void cache_flush(u32 buf_start, u32 buf_size)
+static void cache_flush(ulong buf_start, u32 buf_size)
 {
     dma_sync_single_for_cpu(&gJpegenc.this_pdev->dev,
         buf_start, buf_size, DMA_FROM_DEVICE);
@@ -4195,7 +4224,7 @@ static s32 jpegenc_open(struct inode *inode, struct file *file)
 #endif
 
     jenc_pr(LOG_DEBUG,
-        "jpegenc - allocated from %s: start:0x%x, %d MB.\n",
+        "jpegenc - allocated from %s: start:0x%lx, %d MB.\n",
         gJpegenc.use_reserve ? "reserved" :
             gJpegenc.use_cma ? "cma" : "codec_mm",
         wq->buf_start, gJpegenc.mem.buf_size / SZ_1M);
@@ -4432,7 +4461,7 @@ static long jpegenc_ioctl(struct file *file, u32 cmd, ulong arg)
         //if (find && cached)
         if (find)
             cache_flush(
-                (u32)buf.phys_addr,
+                (ulong)buf.phys_addr,
                 (u32)buf.size);
         addr_info[0] = wq->headbytes;
         addr_info[1] = wq->output_size;
@@ -4677,7 +4706,7 @@ static ssize_t encode_status_show(KV_CLASS_CONST struct class *cla,
         irq_num, inited ? "true" : "false", opened);
     if (use_reserve) {
         jenc_pr(LOG_DEBUG,
-            "jpegenc reserve memory, buffer start: 0x%x, size: %d MB.\n",
+            "jpegenc reserve memory, buffer start: 0x%lx, size: %d MB.\n",
             res.buf_start, res.buf_size / SZ_1M);
     } else {
 #ifdef CONFIG_CMA
@@ -5003,7 +5032,7 @@ static s32 jpegenc_mem_device_init(struct reserved_mem *rmem,
     res.end = res.start + (phys_addr_t) rmem->size - 1;
     gJpegenc.mem.reserve_mem.buf_start = res.start;
     gJpegenc.mem.reserve_mem.buf_size = res.end - res.start + 1;
-    jenc_pr(LOG_DEBUG, "found reserved memory device(start:0x%x, size:0x%x)\n",
+    jenc_pr(LOG_DEBUG, "found reserved memory device(start:0x%lx, size:0x%x)\n",
         gJpegenc.mem.reserve_mem.buf_start, gJpegenc.mem.reserve_mem.buf_size);
     if (gJpegenc.mem.reserve_mem.buf_size >=
         jpegenc_buffspec[JPEGENC_BUFFER_LEVEL_VGA].min_buffsize)
@@ -5084,7 +5113,7 @@ static s32 jpegenc_probe(struct platform_device *pdev)
 #endif
     } else {
 
-        jenc_pr(LOG_DEBUG, "using reserved memory(start:0x%x, size:%d MB)\n",
+        jenc_pr(LOG_DEBUG, "using reserved memory(start:0x%lx, size:%d MB)\n",
             gJpegenc.mem.reserve_mem.buf_start,
             (u32)gJpegenc.mem.reserve_mem.buf_size / SZ_1M);
         gJpegenc.mem.buf_start = gJpegenc.mem.reserve_mem.buf_start;
@@ -5193,6 +5222,7 @@ static s32 jpegenc_probe(struct platform_device *pdev)
             return -1;
         }
     }
+    dma_coerce_mask_and_coherent(&gJpegenc.this_pdev->dev, DMA_BIT_MASK(34));
     pm_runtime_enable(&gJpegenc.this_pdev->dev);
 
     jenc_pr(LOG_DEBUG, "jpegenc probe end.\n");
