@@ -1562,7 +1562,7 @@ int aml_avbc_decode(struct avbc_output *out, struct avbc_input *in, u32 flag)
 		out->img.bitdep,
 		flag);
 
-	ret = vdec_write_vframe(wrapper->vdec, (const char *)in, P_FRAME_SIZE, NULL, NULL, NULL);
+	ret = vdec_write_vframe(wrapper->vdec, (const char *)in, sizeof(struct avbc_input), NULL, NULL, NULL);
 	if (ret < 0) {
 		v4l_dbg_avbcd(0, V4L_DEBUG_CODEC_ERROR, "[ERR] %s fail!\n", __func__);
 		goto out;
