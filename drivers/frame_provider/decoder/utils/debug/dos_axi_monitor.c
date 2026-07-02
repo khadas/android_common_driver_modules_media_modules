@@ -168,7 +168,7 @@ void hw_axi_monitor_config(void)
 	val = READ_VREG(HEVC_AXI_MON_CTRL);
 
 	if (mon->axi_monitor_ctl & ENABLE_PROTECT) {
-		end_addr = mon->protect_start + mon->protect_size;
+		end_addr = mon->protect_start + mon->protect_size - 1;
 
 		WRITE_VREG(HEVC_AXI_MON_A_START, mon->protect_start);
 		WRITE_VREG(HEVC_AXI_MON_A_END, end_addr);
@@ -183,7 +183,7 @@ void hw_axi_monitor_config(void)
 	}
 
 	if (mon->axi_monitor_ctl & ENABLE_MONITOR) {
-		end_addr = mon->monitor_start + mon->monitor_size;
+		end_addr = mon->monitor_start + mon->monitor_size - 1;
 
 		WRITE_VREG(HEVC_AXI_MON_B_START, mon->monitor_start);
 		WRITE_VREG(HEVC_AXI_MON_B_END, end_addr);
@@ -217,6 +217,7 @@ u32 show_dos_axi_monitor_config(char *buf)
 {
 	struct dos_axi_monitor_t *mon;
 	u32 len = 0, i;
+	ulong end_addr = 0;
 
 	if (!is_support_axi_monitor()) {
 		pr_err("no axi monitor in this chip\n");
@@ -225,13 +226,15 @@ u32 show_dos_axi_monitor_config(char *buf)
 
 	mon = get_dos_axi_mon();
 
+	end_addr = mon->protect_start + mon->protect_size - 1;
 	len += snprintf(buf + len, 4096 - len, "protect: \n");
 	len += snprintf(buf + len, 4096 - len, "\t 0x%lx ~ 0x%lx. res 0x%lx\n",
-		mon->protect_start, mon->protect_start + mon->protect_size, mon->res_start);
+		mon->protect_start, end_addr, mon->res_start);
 
+	end_addr = mon->monitor_start + mon->monitor_size - 1;
 	len += snprintf(buf + len, 4096 - len, "monitor: \n");
 	len += snprintf(buf + len, 4096 - len, "\t 0x%lx ~ 0x%lx. id 0x%x\n",
-		mon->monitor_start, mon->monitor_start + mon->monitor_size, mon->monitor_id);
+		mon->monitor_start, end_addr, mon->monitor_id);
 
 	len += snprintf(buf + len, 4096 - len, "ignore id (hw): \n\t");
 	for (i = 0; i < MAX_HW_IGN; i++) {
@@ -283,7 +286,7 @@ ssize_t axi_monitor_config_setup(const char *buf, size_t size)
 
 		pr_info("enable protect range: %lx ~ %lx, res %lx\n",
 			mon->protect_start,
-			mon->protect_start + mon->protect_size,
+			mon->protect_start + mon->protect_size - 1,
 			mon->res_start);
 
 	} else if (!strncmp(token, "monitor", strlen("monitor"))) {
@@ -291,7 +294,7 @@ ssize_t axi_monitor_config_setup(const char *buf, size_t size)
 
 		pr_info("enable monitor range: %lx ~ %lx, id %x\n",
 			mon->monitor_start,
-			mon->monitor_start + mon->monitor_size,
+			mon->monitor_start + mon->monitor_size - 1,
 			mon->monitor_id);
 
 	} else if (!strncmp(token, "ignore", strlen("ignore"))) {
