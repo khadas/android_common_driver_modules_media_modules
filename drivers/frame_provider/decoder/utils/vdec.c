@@ -7874,8 +7874,11 @@ static ssize_t vdec_status_show(KV_CLASS_CONST struct class *class,
 				"%13s : %llu %s\n", "total data",
 				vs.vstatus.total_data / 1024, "KB");
 			pbuf += sprintf(pbuf,
-				"%13s : %x\n\n", "ratio_control",
+				"%13s : %x\n", "ratio_control",
 				vs.vstatus.ratio_control);
+			pbuf += sprintf(pbuf,
+				"%13s : %x\n", "dv_flag",
+				vs.vstatus.status&DECODER_REPORT_DV_FLAG ? 1 : 0);
 			pbuf += sprintf(pbuf,
 				"%13s : %s\n", "is_secure",
 				vdec_secure(vdec) ? "yes" : "no");

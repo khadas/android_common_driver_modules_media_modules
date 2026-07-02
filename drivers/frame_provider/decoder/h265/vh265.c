@@ -16191,6 +16191,7 @@ static void run(struct vdec_s *vdec, unsigned long mask,
 	hevc->init_flag = 1;
 	hevc->check_suffix_data = false;
 	hevc->lcu_skip_cnt = 0;
+	hevc->is_dv_flag = false;
 
 	if (hevc->pic_list_init_flag == 3)
 		init_pic_list_hw(hevc);
