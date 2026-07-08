@@ -1414,7 +1414,7 @@ int aml_avbc_wrapper_init(void **pwrapper, void *para)
 	vdec->port_flag |= (vdec->port->flag | PORT_FLAG_VFORMAT);
 
 	vdec->type = VDEC_TYPE_FRAME_BLOCK;
-	vdec->port->type |= PORT_TYPE_FRAME;
+	vdec->port->type |= (PORT_TYPE_FRAME | PORT_TYPE_HEVC);
 	vdec->port->type &= ~PORT_TYPE_ES;
 
 	vdec->port->flag = vdec->port_flag;
@@ -1426,7 +1426,7 @@ int aml_avbc_wrapper_init(void **pwrapper, void *para)
 		wrapper->hard_mode = 1;
 	else if (vdec->avbc_mode & AVBCD_VICP_MODE)
 		wrapper->vicp_mode = 1;
-	aml_avbc_enable_hardware(&wrapper->port);
+	aml_avbc_enable_hardware(vdec->port);
 	vdec_init(vdec, 0, 0);
 	avbcd_wrapper_probe(vdec);
 
