@@ -306,6 +306,21 @@ static int vdec_ports_init(struct aml_vdec_adapt *ada_ctx)
 	vdec->disable_vfm = true;
 	set_vdec_property(vdec, ada_ctx);
 	ada_ctx->vdec = vdec;
+	vdec->is_scatter_input_mode =  ada_ctx->ctx->is_scatter_input_mode;
+
+	if (vdec->is_scatter_input_mode && vdec->scatter_input_ctx == NULL) {
+		vdec->scatter_input_ctx = vzalloc(sizeof(struct scatter_input_ctx_t));
+		if (vdec->scatter_input_ctx == NULL) {
+			v4l_dbg(ada_ctx->ctx, V4L_DEBUG_CODEC_ERROR, "%s failed to alloc scatter_input_ctx!\n", __func__);
+			goto err0;
+		}
+		if (scatter_input_init(vdec->scatter_input_ctx, vdec) < 0) {
+			vfree(vdec->scatter_input_ctx);
+			vdec->scatter_input_ctx = NULL;
+			v4l_dbg(ada_ctx->ctx, V4L_DEBUG_CODEC_ERROR, "%s failed to init scatter_input_ctx!\n", __func__);
+			goto err0;
+		}
+	}
 
 	/* init hw and gate*/
 	ret = enable_hardware(vdec->port);

@@ -471,6 +471,7 @@ extern int avbcd_work_mode;
 extern int force_nv12;
 extern bool enable_use_cma_first;
 extern int scatter_prealloc_size;
+extern u32 scatter_input_mode;
 
 extern int vdec_get_size_ratio(int dw_mode);
 static void update_ctx_dimension(struct aml_vcodec_ctx *ctx, u32 type);
@@ -2830,7 +2831,7 @@ static int vidioc_decoder_streamoff(struct file *file, void *priv,
 
 	return v4l2_m2m_ioctl_streamoff(file, priv, i);
 }
-extern u32 scatter_input_mode;
+
 static int vidioc_decoder_reqbufs(struct file *file, void *priv,
 	struct v4l2_requestbuffers *rb)
 {
@@ -2923,16 +2924,6 @@ static int vidioc_decoder_reqbufs(struct file *file, void *priv,
 		}
 		vdec_set_dmabuf_type(ctx->ada_ctx, ctx->output_dma_mode);
 
-		ctx->ada_ctx->vdec->is_scatter_input_mode = scatter_input_mode == 1;
-		ctx->ada_ctx->ctx->ada_ctx->is_scatter_input_mode = ctx->ada_ctx->vdec->is_scatter_input_mode;
-		if (ctx->ada_ctx->vdec->is_scatter_input_mode && ctx->ada_ctx->vdec->scatter_input_ctx == NULL) {
-			ctx->ada_ctx->vdec->scatter_input_ctx = vzalloc(sizeof(struct scatter_input_ctx_t));
-			if (ctx->ada_ctx->vdec->scatter_input_ctx == NULL) {
-				v4l_dbg(ctx, V4L_DEBUG_CODEC_ERROR, "%s failed to alloc scatter_input_ctx!\n", __func__);
-				return -EINVAL;
-			}
-			scatter_input_init(ctx->ada_ctx->vdec->scatter_input_ctx, ctx->ada_ctx->vdec);
-		}
 		v4l_dbg(ctx, V4L_DEBUG_CODEC_INPUT,
 			"output buffer memory mode is %d\n", rb->memory);
 	}
@@ -6932,7 +6923,10 @@ static int vidioc_vdec_s_parm(struct file *file, void *fh,
 			dec->cnt = in->cnt;
 
 		dec->parms_status |= in->parms_status;
-
+		ctx->is_scatter_input_mode = !!(dec->cfg.metadata_config_flag & (1 << 27));
+		if (scatter_input_mode & 0x80) {
+			ctx->is_scatter_input_mode = ((scatter_input_mode & 1)  == 1);
+		}
 		/* aml v4l driver parms config. */
 		ctx->vpp_cfg.enable_nr =
 			(dec->cfg.metadata_config_flag & (1 << 15));

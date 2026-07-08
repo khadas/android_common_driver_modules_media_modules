@@ -444,7 +444,7 @@ static int vdec_vp9_probe(unsigned long h_vdec,
 			}
 		} else if (bs->model == VB2_MEMORY_DMABUF ||
 			bs->model == VB2_MEMORY_USERPTR) {
-			if (inst->ctx->ada_ctx->is_scatter_input_mode) {
+			if (inst->ctx->is_scatter_input_mode) {
 				ret = parse_stream_ucode_dma(inst, (ulong)buf, size,
 						bs->timestamp, BUFF_IDX(bs, bs->index), bs->meta_ptr);
 			}else {
@@ -452,7 +452,7 @@ static int vdec_vp9_probe(unsigned long h_vdec,
 						bs->timestamp, BUFF_IDX(bs, bs->index), bs->meta_ptr);
 			}
 		}
-	}else if (inst->ctx->ada_ctx->is_scatter_input_mode) {
+	}else if (inst->ctx->is_scatter_input_mode) {
 		ret = parse_stream_ucode_dma(inst, (ulong)buf, size,
 				bs->timestamp, BUFF_IDX(bs, bs->index), bs->meta_ptr);
 	} else {
@@ -948,7 +948,7 @@ static int vdec_vp9_decode(unsigned long h_vdec,
 				vdec_vframe_input_free, NULL);
 		} else if (bs->model == VB2_MEMORY_DMABUF ||
 			bs->model == VB2_MEMORY_USERPTR) {
-			if (inst->ctx->ada_ctx->is_scatter_input_mode) {
+			if (inst->ctx->is_scatter_input_mode) {
 				ret = parser_head_metadata_with_dma(vdec,
 				(ulong)buf, size, bs->timestamp,
 				BUFF_IDX(bs, bs->index),
@@ -960,7 +960,7 @@ static int vdec_vp9_decode(unsigned long h_vdec,
 				vdec_vframe_input_free, inst->ctx, bs->meta_ptr, false);
 			}
 		}
-	} else if (inst->ctx->ada_ctx->is_scatter_input_mode) {
+	} else if (inst->ctx->is_scatter_input_mode) {
 		ret = parser_head_metadata_with_dma(vdec, (ulong)buf, size, bs->timestamp,
 				BUFF_IDX(bs, bs->index), vdec_vframe_input_free, inst->ctx, bs->meta_ptr, true);
 	} else {

@@ -153,7 +153,7 @@ uint dec_time_stat_flag;
 uint dec_time_stat_reset;
 u32 fps60_high_bandwidth_ms = 13;
 u32 fps30_high_bandwidth_ms = 33;
-
+u32 enable_scatter_input_feature = 0;
 /*
 0x1 : enable rdma
 0x2 : check rdma result
@@ -4308,8 +4308,9 @@ s32 vdec_init(struct vdec_s *vdec, int is_4k, bool is_v4l)
 		}
 	}
 
-	pr_info("vdec_init, dev_name:%s, vdec_type=%s, format: %d, total: %d\n",
-		dev_name, vdec_type_str(vdec), vdec->format,atomic_read(&vdec_core->vdec_nr));
+	pr_info("vdec_init, dev_name:%s, vdec_type=%s, format: %d, total: %d, is_scatter_input:%d\n",
+		dev_name, vdec_type_str(vdec), vdec->format,atomic_read(&vdec_core->vdec_nr),
+		vdec->is_scatter_input_mode);
 
 	snprintf(vdec->name, sizeof(vdec->name),
 		 "vdec-%d", vdec->id);
@@ -9728,6 +9729,7 @@ static struct param_entry decoder_common_params[] = {
 	PARAM_UINT(checksum_enable),
 	PARAM_INT(vdec_ge2d_debug),
 	PARAM_UINT(iframe_size_threshold),
+	PARAM_UINT(enable_scatter_input_feature),
 	{ /* sentinel */ }
 };
 module_param_cb(params, &key_value_param_ops, &decoder_common_params, 0644);
@@ -9750,6 +9752,7 @@ MEDIA_PARAM(dec_time_stat_reset, uint, 0664);
 MEDIA_PARAM(fps30_high_bandwidth_ms, uint, 0664);
 MEDIA_PARAM(fps60_high_bandwidth_ms, uint, 0664);
 MEDIA_PARAM(force_no_head_mode, uint, 0664);
+MEDIA_PARAM(enable_scatter_input_feature, uint, 0664);
 
 MEDIA_PARAM(frameinfo_flag, int, 0664);
 MODULE_PARM_DESC(frameinfo_flag, "\n frameinfo_flag\n");

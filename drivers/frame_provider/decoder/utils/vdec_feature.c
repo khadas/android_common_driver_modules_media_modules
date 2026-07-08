@@ -516,6 +516,27 @@ static int vcodec_feature_vc1_multiple(u8 *buf, int size, int vformat, int is_v4
 	return pbuf - buf;
 }
 
+extern u32 enable_scatter_input_feature;
+
+static int vcodec_feature_scatter_input(u8 *buf, int size, int vformat, int is_v4l)
+{
+	u8 *pbuf = buf;
+	bool need_report_feature = false;
+
+	if (enable_scatter_input_feature & 0x80) {
+		need_report_feature = !!(enable_scatter_input_feature & 1);
+		if (!need_report_feature)
+			return 0;
+	}
+
+	if (!is_v4l)
+		return 0;
+
+	pbuf += snprintf(pbuf, size, "        \"Scatter Input\" : %s,\n", is_support_scatter_input() ? "true" : "false");
+
+	return pbuf - buf;
+}
+
 int vcodec_feature_get_feature(u8 *buf, int size, int vformat, int is_v4l)
 {
 	u8 *pbuf = buf;
@@ -615,6 +636,10 @@ int vcodec_feature_get_feature(u8 *buf, int size, int vformat, int is_v4l)
 	pbuf += s;
 
 	s = vcodec_feature_vc1_multiple(pbuf, size - tsize, vformat, is_v4l);
+	tsize += s;
+	pbuf += s;
+
+	s = vcodec_feature_scatter_input(pbuf, size - tsize, vformat, is_v4l);
 	tsize += s;
 	pbuf += s;
 

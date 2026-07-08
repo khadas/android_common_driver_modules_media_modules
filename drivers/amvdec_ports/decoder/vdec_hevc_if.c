@@ -379,7 +379,7 @@ static int vdec_hevc_probe(unsigned long h_vdec,
 			}
 		} else if (bs->model == VB2_MEMORY_DMABUF ||
 			bs->model == VB2_MEMORY_USERPTR) {
-			if (inst->ctx->ada_ctx->is_scatter_input_mode)  {
+			if (inst->ctx->is_scatter_input_mode)  {
 				ret = parse_stream_ucode_dma(inst, (ulong)buf, size,
 						bs->timestamp, BUFF_IDX(bs, bs->index));
 			}else {
@@ -387,7 +387,7 @@ static int vdec_hevc_probe(unsigned long h_vdec,
 						bs->timestamp, BUFF_IDX(bs, bs->index));
 			}
 		}
-	} else  if (inst->ctx->ada_ctx->is_scatter_input_mode) {
+	} else  if (inst->ctx->is_scatter_input_mode) {
 		// buf type: sg_table*
 		ret = parse_stream_ucode_dma(inst, (ulong)buf, size,
 				bs->timestamp, BUFF_IDX(bs, bs->index));
@@ -515,7 +515,7 @@ static int vdec_hevc_decode(unsigned long h_vdec,
 				vdec_vframe_input_free, NULL);
 		} else if (bs->model == VB2_MEMORY_DMABUF ||
 			bs->model == VB2_MEMORY_USERPTR) {
-			if (inst->ctx->ada_ctx->is_scatter_input_mode) {
+			if (inst->ctx->is_scatter_input_mode) {
 				ret = vdec_vframe_write_with_dma(vdec, (ulong)bs->vaddr, size, bs->timestamp,
 						BUFF_IDX(bs, bs->index), vdec_vframe_input_free, inst->ctx, NULL,0);
 			} else {
@@ -523,7 +523,7 @@ static int vdec_hevc_decode(unsigned long h_vdec,
 						BUFF_IDX(bs, bs->index), vdec_vframe_input_free, inst->ctx, NULL, 0);
 			}
 		}
-	} else if (inst->ctx->ada_ctx->is_scatter_input_mode) {
+	} else if (inst->ctx->is_scatter_input_mode) {
 		ret = vdec_vframe_write_with_dma(vdec, (ulong)bs->vaddr, size, bs->timestamp,
 				BUFF_IDX(bs, bs->index), vdec_vframe_input_free, inst->ctx, NULL,0);
 	} else {
