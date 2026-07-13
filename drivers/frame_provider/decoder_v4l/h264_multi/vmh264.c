@@ -319,6 +319,9 @@ static unsigned int error_proc_policy = 0x3fCff6; /*0x1f14*/
 
 static unsigned int v4l_error_policy = 0x813fCff7; //default
 
+#define OUTPUT_ERROR_FRAME_FLAG 0x80000001
+
+#define IS_DROP_MODE(hw) ((hw->error_proc_policy & OUTPUT_ERROR_FRAME_FLAG) == 0)
 /*
 	error_skip_count:
 	bit[11:0] error skip frame count
@@ -3967,7 +3970,7 @@ static int post_video_frame(struct vdec_s *vdec, struct FrameStore *frame)
 			if ((pic->pic_field == V4L2_FIELD_INTERLACED) &&
 				!v4l2_ctx->vpp_is_need && vf_count == 1 &&
 				frame->last_field_timestamp != frame->timestamp) {
-				if (input_frame_based(vdec)) {
+				if (input_frame_based(vdec) && IS_DROP_MODE(hw)) {
 					v4l2_ctx->current_timestamp =
 						frame->last_field_timestamp;
 					vdec_v4l_post_error_frame_event(v4l2_ctx);
@@ -4069,8 +4072,10 @@ static int post_video_frame(struct vdec_s *vdec, struct FrameStore *frame)
 		if (frame->data_flag & ERROR_FLAG ||
 			frame->data_flag & NODISP_FLAG) {
 			vf->frame_type |= V4L2_BUF_FLAG_ERROR;
-			v4l2_ctx->current_timestamp = frame->last_field_timestamp;
-			vdec_v4l_post_error_frame_event(hw->v4l2_ctx);
+			if (IS_DROP_MODE(hw)) {
+				v4l2_ctx->current_timestamp = frame->last_field_timestamp;
+				vdec_v4l_post_error_frame_event(hw->v4l2_ctx);
+			}
 		}
 
 		vf->src_crop.magic_code = SRC_CROP_MAGIC_CODE;
