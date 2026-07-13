@@ -691,6 +691,46 @@ static int parser_head_metadata_with_dma(struct aml_vdec_adapt *ada_ctx,
 				v4l_dbg(ctx, V4L_DEBUG_CODEC_ERROR,
 					"dmabuf_manage_vp9_probe_metadata failed.\n");
 			}
+
+			if (metadata) {
+				int i = 0;
+				u32 buf_size = metadata[0] << 24 |
+					metadata[1] << 16 |
+					metadata[2] << 8 |
+					metadata[3];
+				u32 superframes_count = 0;
+				u32 superframes_size = 0;
+				if (buf_size >= 8 &&
+					buf_size <= VDEC_META_DATA_SIZE) { //Meta data min size 8
+					superframes_count = metadata[4] << 24 |
+						metadata[5] << 16 |
+						metadata[6] << 8 |
+						metadata[7];
+					if (buf_size == superframes_count * 4 + 8) {
+						for (i = 0; i < superframes_count; i ++) {
+							//Reverse storage, Superframes_size[0] represents the last frame size
+							superframes_size += metadata[buf_size - 1 - i * 4] |
+								metadata[buf_size - 2 - i * 4] << 8 |
+								metadata[buf_size - 3 - i * 4] << 16 |
+								metadata[buf_size - 4 - i * 4] << 24;
+						}
+					}
+
+					if (count > superframes_size) {
+						v4l_dbg(ctx, V4L_DEBUG_CODEC_INPUT,
+							"size:%d superframe_len:%d nb_frames:%d\n", superframes_size, count - superframes_size, count);
+						count = superframes_size;
+					} else {
+						v4l_dbg(ctx, V4L_DEBUG_CODEC_ERROR, "super frame data buf_size:%d\n", buf_size);
+						for (i = 0; i < buf_size / 4; i ++) {
+							v4l_dbg(ctx, V4L_DEBUG_CODEC_ERROR,
+								"0x%x 0x%x 0x%x 0x%x\n",
+								metadata[i * 4], metadata[i * 4 + 1], metadata[i * 4 + 2], metadata[i * 4 + 3]);
+						}
+					}
+				}
+			}
+
 			ret = vdec_vframe_write_with_dma(ada_ctx, addr, count, timestamp,
 				handle, free, priv, metadata, meta_ptr);
 

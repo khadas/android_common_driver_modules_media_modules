@@ -11653,7 +11653,7 @@ static void run_front(struct vdec_s *vdec)
 						pbi->chunk->head_meta_buf[5] << 16 |
 						pbi->chunk->head_meta_buf[6] << 8 |
 						pbi->chunk->head_meta_buf[7];
-					vp9_print(pbi, PRINT_FLAG_V4L_DETAIL,
+					vp9_print(pbi, PRINT_FLAG_VDEC_STATUS,
 						"%s Superframes_count:%d\n", __func__, pbi->Superframes_count);
 					if (buf_size == pbi->Superframes_count * 4 + 8) {
 						for (i = 0; i < pbi->Superframes_count; i ++) {
@@ -11662,13 +11662,15 @@ static void run_front(struct vdec_s *vdec)
 								pbi->chunk->head_meta_buf[buf_size - 2 - i * 4] << 8 |
 								pbi->chunk->head_meta_buf[buf_size - 3 - i * 4] << 16 |
 								pbi->chunk->head_meta_buf[buf_size - 4 - i * 4] << 24;
+							vp9_print(pbi, PRINT_FLAG_VDEC_STATUS,
+								"%s Superframes_info:index:%d size:%d\n", __func__, i, pbi->Superframes_size[i]);
 						}
 					} else {
-						vp9_print(pbi, PRINT_FLAG_V4L_DETAIL,
+						vp9_print(pbi, PRINT_FLAG_VDEC_STATUS,
 							"%s head mete data err size:%d\n", __func__, buf_size);
 					}
 				} else {
-					vp9_print(pbi, PRINT_FLAG_V4L_DETAIL,
+					vp9_print(pbi, PRINT_FLAG_VDEC_STATUS,
 						"%s head mete data over size:%d, max 256\n", __func__, buf_size);
 				}
 			} else {
