@@ -1609,12 +1609,13 @@ static irqreturn_t vmpeg4_isr_thread_handler(struct vdec_s *vdec, int irq)
 	if (READ_VREG(AV_SCRATCH_M) != 0 &&
 		(debug_enable & PRINT_FLAG_UCODE_DETAIL)) {
 		mmpeg4_debug_print(hw, PRINT_FLAG_UCODE_DETAIL,
-		"dbg %x: %x, level %x, wp %x, rp %x, cnt %x\n",
+		"dbg %x: %x, level %x, wp %x, rp %x, cnt %x, shift cnt %x\n",
 			READ_VREG(AV_SCRATCH_M), READ_VREG(AV_SCRATCH_N),
 			READ_VREG(VLD_MEM_VIFIFO_LEVEL),
 			READ_VREG(VLD_MEM_VIFIFO_WP),
 			READ_VREG(VLD_MEM_VIFIFO_RP),
-			READ_VREG(VIFF_BIT_CNT));
+			READ_VREG(VIFF_BIT_CNT),
+			get_cpu_major_id() >= AM_MESON_CPU_MAJOR_ID_A9 ? READ_VREG(VDEC_SHIFT_COUNT) : 0);
 		WRITE_VREG(AV_SCRATCH_M, 0);
 		return IRQ_HANDLED;
 	}
@@ -1639,9 +1640,11 @@ static irqreturn_t vmpeg4_isr_thread_handler(struct vdec_s *vdec, int irq)
 			time_increment_resolution = hw->sys_mp4_rate;
 	}
 	mmpeg4_debug_print(hw, PRINT_FLAG_DEC_DETAIL,
-		"time_inc_res = %d, fixed_vop_rate = %d, rate = %d reg %d\n",
+		"time_inc_res = %d, fixed_vop_rate = %d, rate = %d reg %d, cnt %x, shift cnt %x\n",
 		time_increment_resolution, fixed_vop_rate,
-		hw->vmpeg4_amstream_dec_info.rate, reg);
+		hw->vmpeg4_amstream_dec_info.rate, reg,
+		READ_VREG(VIFF_BIT_CNT),
+		get_cpu_major_id() >= AM_MESON_CPU_MAJOR_ID_A9 ? READ_VREG(VDEC_SHIFT_COUNT) : 0);
 
 	if (reg & MPEG4_UNSUPPORT_FORMAT_FLAG) {
 		mmpeg4_debug_print(hw, PRINT_FLAG_ERROR, "Unsupport format\n");
