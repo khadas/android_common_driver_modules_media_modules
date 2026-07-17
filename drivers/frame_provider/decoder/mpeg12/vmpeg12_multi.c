@@ -2861,6 +2861,9 @@ static irqreturn_t vmpeg12_isr(struct vdec_s *vdec, int irq)
 		}
 	}
 
+	/* for old chip(sc2,t5d,...), error reset in c ucode
+	   for t6d,t6w,gxlx4, error reset in c driver
+	   for t6x, goto pic_done with pic_start_code parsed in ucode when slice_error, And post isr error_reset without pic_start_code parsed and drop es in driver */
 	if (READ_VREG(MREG_BUFFEROUT) == MPEG12_ERROR_RESET) {
 
 		debug_print(hw, PRINT_FLAG_VLD_DETAIL,
