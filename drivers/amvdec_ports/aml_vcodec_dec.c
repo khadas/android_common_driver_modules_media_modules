@@ -4534,8 +4534,8 @@ static int vb2ops_vdec_queue_setup(struct vb2_queue *vq,
 	struct aml_q_data *q_data;
 	unsigned int i;
 
-	v4l_dbg(ctx, V4L_DEBUG_CODEC_PROT, "%s, type: %d\n",
-		__func__, vq->type);
+	v4l_dbg(ctx, V4L_DEBUG_CODEC_PROT, "%s, type: %d memory %d\n",
+		__func__, vq->type, vq->memory);
 
 	q_data = aml_vdec_get_q_data(ctx, vq->type);
 	if (q_data == NULL) {
@@ -4553,8 +4553,11 @@ static int vb2ops_vdec_queue_setup(struct vb2_queue *vq,
 			if (!V4L2_TYPE_IS_OUTPUT(vq->type) &&
 				(vq->memory == VB2_MEMORY_MMAP))
 				alloc_devs[i] = v4l_get_dev_from_codec_mm();
-			else if (vq->memory == VB2_MEMORY_MMAP || ctx->ada_ctx->vdec->is_scatter_input_mode)
+			else if (vq->memory == VB2_MEMORY_MMAP ||
+				vq->memory == VB2_MEMORY_DMABUF ||
+				ctx->ada_ctx->vdec->is_scatter_input_mode) {
 				dma_coerce_mask_and_coherent(alloc_devs[i], DMA_BIT_MASK(64));
+			}
 		}
 	} else {
 		int dw_mode = DM_YUV_ONLY;
@@ -4589,7 +4592,9 @@ static int vb2ops_vdec_queue_setup(struct vb2_queue *vq,
 				else
 					sizes[i] = q_data->sizeimage[i];
 
-				if (vq->memory == VB2_MEMORY_MMAP || ctx->ada_ctx->vdec->is_scatter_input_mode)
+				if (vq->memory == VB2_MEMORY_MMAP ||
+					vq->memory == VB2_MEMORY_DMABUF ||
+					ctx->ada_ctx->vdec->is_scatter_input_mode)
 					dma_coerce_mask_and_coherent(alloc_devs[i], DMA_BIT_MASK(64));
 			} else
 				alloc_devs[i] = v4l_get_dev_from_codec_mm();
