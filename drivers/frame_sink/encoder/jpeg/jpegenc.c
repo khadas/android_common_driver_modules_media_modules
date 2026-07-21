@@ -3931,7 +3931,7 @@ void jpegenc_set_34bit(void)
 
     if (wq->cmd.type == JPEGENC_DMA_BUFF) {
         if ((unsigned long)wq->cmd.dma_cfg[0].paddr > 0xFFFFFFFFULL)
-            mfdin_addr_h = ((unsigned long)wq->cmd.dma_cfg[0].paddr >> 32) & 0x3;
+            mfdin_addr_h = ((uint64_t)wq->cmd.dma_cfg[0].paddr >> 32) & 0x3;
         else
             mfdin_addr_h = 0x0;
     } else
@@ -4224,7 +4224,7 @@ static s32 jpegenc_open(struct inode *inode, struct file *file)
 #endif
 
     jenc_pr(LOG_DEBUG,
-        "jpegenc - allocated from %s: start:0x%lx, %d MB.\n",
+        "jpegenc - allocated from %s: start:0x%llx, %d MB.\n",
         gJpegenc.use_reserve ? "reserved" :
             gJpegenc.use_cma ? "cma" : "codec_mm",
         wq->buf_start, gJpegenc.mem.buf_size / SZ_1M);

@@ -227,7 +227,7 @@ struct jpegenc_wq_s {
 	u32 headbytes;
 	u32 output_size;
 
-	ulong buf_start;
+	uint64_t buf_start;
 	u32 buf_size;
 
 	ulong InputBuffStart;
