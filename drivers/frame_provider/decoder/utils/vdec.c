@@ -1715,10 +1715,6 @@ static void vdec_save_active_hw(struct vdec_s *vdec, unsigned long mask)
 	if (mask & CORE_MASK_HEVC_BACK) {
 		vdec_core->active_hevc_back = vdec;
 	}
-
-	if (mask & CORE_MASK_AVBCD_SOFT) {
-		vdec_core->active_vdec = vdec;
-	}
 }
 
 static void vdec_update_buff_status(void)
