@@ -703,6 +703,7 @@ void aml_buf_set_planes_v4l2(struct aml_buf_mgr_s *bm,
 			}
 		}
 
+		aml_buf->planes[i].bytes_used = aml_buf->planes[i].length;
 		aml_buf->planes[i].addr	= get_addr(vb, i);
 		aml_buf->planes[i].dbuf	= vb->planes[i].dbuf;
 
@@ -757,6 +758,7 @@ void aml_buf_set_planes_v4l2(struct aml_buf_mgr_s *bm,
 					aml_buf->planes_tw[i].offset	= 0;
 				}
 			}
+			aml_buf->planes_tw[i].bytes_used = aml_buf->planes_tw[i].length;
 
 			aml_buf->planes_tw[i].addr = (cfg->dw_mode == DM_AVBC_ONLY) ?
 				vb2_dma_contig_plane_dma_addr(vb, i):
