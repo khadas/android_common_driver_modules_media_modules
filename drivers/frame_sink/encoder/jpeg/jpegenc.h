@@ -269,6 +269,8 @@ struct jpegenc_manager_s {
 	struct jpegenc_meminfo_s mem;
 	struct jpegenc_wq_s wq;
 	struct tasklet_struct tasklet;
+	struct device *tahoe_pd;
+	struct device *jpegenc_pd;
 };
 
 struct encdrv_dma_buf_info_t {

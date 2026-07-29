@@ -3728,7 +3728,12 @@ static s32 jpegenc_poweron_ex(u32 clock)
     WRITE_VREG(DOS_MEM_PD_HCODEC, 0x0);
 
     if (get_cpu_major_id() >= AM_MESON_CPU_MAJOR_ID_T7) {
-        vdec_poweron(VDEC_HCODEC);
+        if (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_A9) {
+            pm_runtime_get_sync(gJpegenc.tahoe_pd);
+            vdec_poweron(VDEC_HCODEC);
+        } else {
+            vdec_poweron(VDEC_HCODEC);
+        }
         jenc_pr(LOG_INFO, "hcodec power status after poweron:%d\n", vdec_on(VDEC_HCODEC));
     } else {
         pm_runtime_get_sync(&gJpegenc.this_pdev->dev);
@@ -3756,7 +3761,12 @@ static s32 jpegenc_poweroff_ex(void)
     WRITE_VREG_BITS(DOS_GCLK_EN0, 0, 12, 15);
 
     if (get_cpu_major_id() >= AM_MESON_CPU_MAJOR_ID_T7) {
-        vdec_poweroff(VDEC_HCODEC);
+        if (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_A9) {
+            vdec_poweroff(VDEC_HCODEC);
+            pm_runtime_put_sync(gJpegenc.tahoe_pd);
+        } else {
+            vdec_poweroff(VDEC_HCODEC);
+        }
         jenc_pr(LOG_INFO, "hcodec power status after poweroff:%d\n", vdec_on(VDEC_HCODEC));
     } else
         pm_runtime_put_sync(&gJpegenc.this_pdev->dev);
@@ -5052,6 +5062,7 @@ static s32 jpegenc_probe(struct platform_device *pdev)
 {
     s32 res_irq;
     s32 idx;
+    s32 ret;
 
     jenc_pr(LOG_DEBUG, "jpegenc probe start.\n");
 
@@ -5071,6 +5082,20 @@ static s32 jpegenc_probe(struct platform_device *pdev)
         jenc_pr(LOG_INFO, "jpegenc_probe: jpeg_in_full_hcodec\n");
         jpeg_in_full_hcodec = 1;
         mfdin_ambus_canv_conv = 1;
+    }
+
+    if (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_A9) {
+        gJpegenc.tahoe_pd = dev_pm_domain_attach_by_name(&pdev->dev, "tahoe_pd");
+        if (IS_ERR_OR_NULL(gJpegenc.tahoe_pd)) {
+            ret = IS_ERR(gJpegenc.tahoe_pd) ? PTR_ERR(gJpegenc.tahoe_pd) : -ENODEV;
+            return dev_err_probe(&pdev->dev, ret, "Failed to attach tahoe_pd\n");
+        }
+
+        gJpegenc.jpegenc_pd = dev_pm_domain_attach_by_name(&pdev->dev, "jpegenc_pd");
+        if (IS_ERR_OR_NULL(gJpegenc.jpegenc_pd)) {
+            ret = IS_ERR(gJpegenc.jpegenc_pd) ? PTR_ERR(gJpegenc.jpegenc_pd) : -ENODEV;
+            return dev_err_probe(&pdev->dev, ret, "Failed to attach jpegenc_pd\n");
+        }
     }
 
     memset(&gJpegenc.mem, 0, sizeof(struct jpegenc_meminfo_s));
@@ -5238,6 +5263,11 @@ static KV_INT_TO_VOID jpegenc_remove(struct platform_device *pdev)
 
     if (get_cpu_major_id() >= AM_MESON_CPU_MAJOR_ID_C1)
         jpeg_enc_clk_put(&pdev->dev, &g_jpeg_enc_clks);
+
+    if (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_A9) {
+        dev_pm_domain_detach(gJpegenc.tahoe_pd, true);
+        dev_pm_domain_detach(gJpegenc.jpegenc_pd, true);
+    }
 
     uninit_jpegenc_device();
     jenc_pr(LOG_DEBUG, "jpegenc remove.\n");
