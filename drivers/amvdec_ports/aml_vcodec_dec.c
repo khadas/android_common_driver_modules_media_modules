@@ -1213,6 +1213,9 @@ static void aml_uvm_mark_status(struct aml_vcodec_ctx *ctx, struct dma_buf *dma)
 	struct uvm_hook_mod_info u_info = {0};
 	int ret = 0;
 
+	if (IS_ERR_OR_NULL(dma) || !dmabuf_is_uvm(dma))
+		return;
+
 	if (uvm_get_hook_mod(dma, PROCESS_SRC_DECODER)) {
 		uvm_put_hook_mod(dma, PROCESS_SRC_DECODER);
 		v4l_dbg(ctx, V4L_DEBUG_CODEC_ERROR,
@@ -1224,7 +1227,7 @@ static void aml_uvm_mark_status(struct aml_vcodec_ctx *ctx, struct dma_buf *dma)
 	u_info.free = aml_uvm_free_callback;
 	ret = uvm_attach_hook_mod(dma, &u_info);
 	if (ret < 0) {
-		v4l_dbg(ctx, V4L_DEBUG_CODEC_ERROR,
+		v4l_dbg(ctx, V4L_DEBUG_CODEC_EXINFO,
 			"fail to set dmabuf decoder hook\n");
 	}
 
@@ -1239,7 +1242,7 @@ static void aml_uvm_unmark_status(struct aml_vcodec_ctx *ctx, struct dma_buf *dm
 	v4l_dbg(ctx, V4L_DEBUG_CODEC_EXINFO,
 		"%s dbuf:%px\n", __func__ , dma);
 
-	if (!dmabuf_is_uvm(dma)) {
+	if (IS_ERR_OR_NULL(dma) || !dmabuf_is_uvm(dma)) {
 		v4l_dbg(ctx, V4L_DEBUG_CODEC_EXINFO,
 			"%s not uvm dmabuf!\n", __func__);
 		return;
