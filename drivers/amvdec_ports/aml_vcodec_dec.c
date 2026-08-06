@@ -5882,7 +5882,10 @@ static void vb2ops_vdec_stop_streaming(struct vb2_queue *q)
 	if (V4L2_TYPE_IS_OUTPUT(q->type)) {
 		ctx->is_out_stream_off = true;
 	} else {
+		mutex_lock(&ctx->combine_lock);
 		ctx->is_stream_off = true;
+		mutex_unlock(&ctx->combine_lock);
+
 		ctx->dst_queue_streaming = false;
 		ctx->out_buff_cnt = 0;
 		ctx->in_buff_cnt = 0;
