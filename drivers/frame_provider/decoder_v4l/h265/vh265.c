@@ -13001,7 +13001,7 @@ static irqreturn_t vh265_isr_thread_fn(int irq, void *data)
 				 */
 				bool dv_duallayer = READ_VREG(HEVC_ASSIST_SCRATCH_4) & 0x1;
 
-				if (!hevc->decode_idx) // for frame_mode csd and I are divided on S7/S6
+				if (hevc->start_decoding_flag && !hevc->decode_idx) // for frame_mode csd and I are divided on S7/S6
 					hevc->decode_idx++;
 
 				if ((!hevc->discard_dv_data) && (!hevc->dv_duallayer)
