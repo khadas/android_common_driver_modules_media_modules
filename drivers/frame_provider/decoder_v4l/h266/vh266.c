@@ -9195,17 +9195,6 @@ static void vh266_check_timer_func(struct timer_list *timer)
 		return;
 	}
 #ifdef MULTI_INSTANCE_SUPPORT
-	if (hevc->m_ins_flag &&
-		(get_dbg_flag(hevc) &
-		H266_DEBUG_WAIT_DECODE_DONE_WHEN_STOP) == 0 &&
-		hw_to_vdec(hevc)->next_status ==
-		VDEC_STATUS_DISCONNECTED) {
-		hevc->dec_result = DEC_RESULT_FORCE_EXIT;
-		vdec_schedule_work(&hevc->work);
-		hevc_print(hevc,
-			0, "vdec requested to be disconnected\n");
-		return;
-	}
 	if (hevc->m_ins_flag) {
 		if ((decode_timeout_val > 0) &&
 			(hevc->start_process_time > 0) &&
@@ -10051,7 +10040,7 @@ static void timeout_process(struct hevc_state_s *hevc)
 	amhevc_stop();
 	reset_process_time(hevc);
 	hevc->timeout_num++;
-	hevc_print(hevc, 0, "%s decoder timeout\n", __func__);
+	hevc_err(hevc, 0, "%s decoder timeout\n", __func__);
 	if (hevc->g_vvc_dec.cur_pic != NULL) {
 		hevc->g_vvc_dec.cur_pic->error_mark = 1;
 	}
