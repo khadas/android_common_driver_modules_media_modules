@@ -1023,6 +1023,7 @@ static void aml_buf_free(struct buf_core_mgr_s *bc,
 		}
 	}
 
+	cancel_work_sync(&buf->capture_work);
 	kref_put(&bm->ref, aml_buf_mgr_destroy);
 
 	if (buf->vpp_buf)
