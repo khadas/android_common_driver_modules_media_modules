@@ -2015,8 +2015,8 @@ static void aml_vdec_worker(struct work_struct *work)
 		vdec_tracing(&ctx->vtr, VTRACE_V4L_ES_11, buf.size);
 	}
 out:
-	v4l2_m2m_job_finish(dev->m2m_dev_dec, ctx->m2m_ctx);
 	atomic_dec(&ctx->input_count);
+	v4l2_m2m_job_finish(dev->m2m_dev_dec, ctx->m2m_ctx);
 }
 
 void avbcd_call_worker(struct work_struct *work)
@@ -2773,9 +2773,6 @@ static int vidioc_decoder_streamon(struct file *file, void *priv,
 			aml_avbc_wrapper_start(ctx->avbc_wrapper);
 #endif
 	} else {
-		spin_lock_irqsave(&ctx->input_splock, flags);
-		ctx->stop_schedule = false;
-		spin_unlock_irqrestore(&ctx->input_splock, flags);
 		ctx->is_out_stream_off = false;
 		ctx->es_wkr_stop = false;
 		aml_codec_connect(ctx->ada_ctx); /* for seek */
@@ -2788,6 +2785,9 @@ static int vidioc_decoder_streamon(struct file *file, void *priv,
 		}
 #endif
 	}
+	spin_lock_irqsave(&ctx->input_splock, flags);
+	ctx->stop_schedule = false;
+	spin_unlock_irqrestore(&ctx->input_splock, flags);
 	if (V4L2_TYPE_IS_OUTPUT(q->type)) {
 		memset(&ctx->decoder_status_info, 0,
 			sizeof(ctx->decoder_status_info));
@@ -6044,20 +6044,20 @@ static int m2mops_vdec_job_ready(void *m2m_priv)
 	no_schedule = (ctx->es_wkr_stop ||
 			!is_input_ready(ctx->ada_ctx) ||
 			vdec_input_full(ctx->ada_ctx));
-	if (!no_schedule)
-		atomic_set(&ctx->input_count, 1);
 
 	spin_lock_irqsave(&ctx->input_splock, flags);
 	v4l_dbg(ctx, V4L_DEBUG_CODEC_BUFMGR,
 			"%s, stop_schedule: %d no_schedule %d\n",
 			__func__, ctx->stop_schedule, no_schedule);
-	if (ctx->stop_schedule) {
+	if (ctx->stop_schedule || no_schedule) {
 		spin_unlock_irqrestore(&ctx->input_splock, flags);
 		return 0;
 	}
 	spin_unlock_irqrestore(&ctx->input_splock, flags);
 
-	return no_schedule ? 0 : 1;
+	atomic_set(&ctx->input_count, 1);
+
+	return 1;
 }
 
 static void m2mops_vdec_job_abort(void *priv)
@@ -6078,7 +6078,7 @@ static void m2mops_vdec_job_abort(void *priv)
 			"%s, input_count: %d\n",
 			__func__, atomic_read(&ctx->input_count));
 	expires = jiffies + msecs_to_jiffies(500);
-	while (atomic_read(&ctx->input_count)) {
+	while (atomic_read(&ctx->input_count) > 0) {
 		if (time_after(jiffies, expires)) {
 			v4l_dbg(ctx, V4L_DEBUG_CODEC_BUFMGR, "%s timeout!\n", __func__);
 			break;
