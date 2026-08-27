@@ -153,7 +153,12 @@ enum sei_state_type {
 	SEI_STATE_ALLOC,
 	SEI_STATE_USED,
 	SEI_STATE_FREE,
+	SEI_STATE_STALE,
 };
+
+#define SEI_SLOT_MASK	0xff
+#define SEI_SEQ_MASK	0x7fffff
+#define SEI_IDX(slot, seq)	((((seq) & SEI_SEQ_MASK) << 8) | ((slot) & SEI_SLOT_MASK))
 
 /*
  *MJPEG only supports streams with 1:1 horizontal and vertical sampling.
@@ -4861,6 +4866,12 @@ void aml_free_buffer(struct aml_vcodec_ctx *ctx, int flag)
 
 void aml_free_one_sei_buffer(struct aml_vcodec_ctx *ctx, char **addr, int *size, int idx)
 {
+	idx &= SEI_SLOT_MASK;
+	if (idx >= V4L_CAP_BUFF_MAX)
+		return;
+
+	mutex_lock(&ctx->aux_infos.sei_lock);
+
 	if (ctx->aux_infos.bufs[idx].sei_buf != NULL) {
 		v4l_dbg(ctx, V4L_DEBUG_CODEC_EXINFO,
 			"v4l2 free %dth sei buffer:%px\n",
@@ -4874,12 +4885,17 @@ void aml_free_one_sei_buffer(struct aml_vcodec_ctx *ctx, char **addr, int *size,
 		*size = 0;
 		ctx->aux_infos.sei_need_free = true;
 	}
+
+	mutex_unlock(&ctx->aux_infos.sei_lock);
 }
 
 void aml_bind_sei_buffer(struct aml_vcodec_ctx *ctx, char **addr, int *size, int *idx)
 {
 	int index = ctx->aux_infos.sei_index;
-	int count = 0;
+	int count = 0, stale_idx = -1;
+	u32 oldest_sn = 0xffffffff;
+
+	mutex_lock(&ctx->aux_infos.sei_lock);
 
 	if (ctx->aux_infos.sei_need_free) {
 		for (count = 0; count < V4L_CAP_BUFF_MAX; count++) {
@@ -4902,7 +4918,26 @@ void aml_bind_sei_buffer(struct aml_vcodec_ctx *ctx, char **addr, int *size, int
 		}
 	}
 
-	if (count == V4L_CAP_BUFF_MAX) {
+	if ((count == V4L_CAP_BUFF_MAX) && !ctx->aux_infos.sei_need_free) {
+		for (count = 0; count < V4L_CAP_BUFF_MAX; count++) {
+			if ((ctx->aux_infos.bufs[count].sei_buf != NULL) &&
+				(ctx->aux_infos.bufs[count].sei_state == SEI_STATE_STALE) &&
+				(ctx->aux_infos.bufs[count].bind_sn < oldest_sn)) {
+				oldest_sn = ctx->aux_infos.bufs[count].bind_sn;
+				stale_idx = count;
+			}
+		}
+		if (stale_idx >= 0) {
+			index = stale_idx;
+			memset(ctx->aux_infos.bufs[index].sei_buf, 0, SEI_BUF_SIZE);
+			ctx->aux_infos.bufs[index].sei_size = 0;
+			v4l_dbg(ctx, V4L_DEBUG_CODEC_EXINFO,
+				"v4l2 reclaim %dth stale sei buffer:%px\n",
+				index, ctx->aux_infos.bufs[index].sei_buf);
+		}
+	}
+
+	if ((count == V4L_CAP_BUFF_MAX) && (stale_idx < 0)) {
 		*addr = NULL;
 		*size = 0;
 		v4l_dbg(ctx, V4L_DEBUG_CODEC_EXINFO, "v4l2 bind addr NULL\n");
@@ -4913,10 +4948,14 @@ void aml_bind_sei_buffer(struct aml_vcodec_ctx *ctx, char **addr, int *size, int
 			ctx->aux_infos.bufs[index].sei_state);
 		*addr = ctx->aux_infos.bufs[index].sei_buf;
 		*size = ctx->aux_infos.bufs[index].sei_size;
-		*idx  = index;
+		ctx->aux_infos.bufs[index].sei_seq++;
+		*idx  = SEI_IDX(index, ctx->aux_infos.bufs[index].sei_seq);
 		ctx->aux_infos.bufs[index].sei_state = SEI_STATE_USED;
+		ctx->aux_infos.bufs[index].bind_sn = ++ctx->aux_infos.sei_bind_cnt;
 		ctx->aux_infos.sei_index = (index + 1) % V4L_CAP_BUFF_MAX;
 	}
+
+	mutex_unlock(&ctx->aux_infos.sei_lock);
 }
 
 void aml_bind_dv_buffer(struct aml_vcodec_ctx *ctx, char **comp_buf, char **md_buf)
@@ -4953,19 +4992,29 @@ void aml_bind_fgs_buffer(struct aml_vcodec_ctx *ctx, char **addr)
 
 void aml_unbind_sei_buffer(struct aml_vcodec_ctx *ctx, char **addr, int *size, int idx)
 {
-	int index = ctx->aux_infos.sei_index;
+	int index;
+	int slot = idx & SEI_SLOT_MASK;
+	u32 seq = ((u32)idx >> 8) & SEI_SEQ_MASK;
 
-	if ((idx < 0) || (idx >= V4L_CAP_BUFF_MAX))
+	if ((idx < 0) || (slot >= V4L_CAP_BUFF_MAX))
 		return;
 
-	if ((ctx->aux_infos.bufs[idx].sei_buf == *addr) &&
-		(ctx->aux_infos.bufs[idx].sei_state == SEI_STATE_USED)) {
-		ctx->aux_infos.bufs[idx].sei_state = SEI_STATE_FREE;
+	mutex_lock(&ctx->aux_infos.sei_lock);
+
+	index = ctx->aux_infos.sei_index;
+
+	if ((ctx->aux_infos.bufs[slot].sei_buf == *addr) &&
+		((ctx->aux_infos.bufs[slot].sei_state == SEI_STATE_USED) ||
+		(ctx->aux_infos.bufs[slot].sei_state == SEI_STATE_STALE)) &&
+		((ctx->aux_infos.bufs[slot].sei_seq & SEI_SEQ_MASK) == seq)) {
+		ctx->aux_infos.bufs[slot].sei_state = SEI_STATE_FREE;
 		ctx->aux_infos.sei_index = (index + V4L_CAP_BUFF_MAX - 1) % V4L_CAP_BUFF_MAX;
 		v4l_dbg(ctx, V4L_DEBUG_CODEC_EXINFO,
 			"v4l2 unbind %dth sei buffer:%px, sei_state %d\n",
-			idx, ctx->aux_infos.bufs[idx].sei_buf, ctx->aux_infos.bufs[idx].sei_state);
+			slot, ctx->aux_infos.bufs[slot].sei_buf, ctx->aux_infos.bufs[slot].sei_state);
 	}
+
+	mutex_unlock(&ctx->aux_infos.sei_lock);
 }
 
 void aml_reset_sei_buffer(struct aml_vcodec_ctx *ctx, int reset_mode)
@@ -4974,18 +5023,27 @@ void aml_reset_sei_buffer(struct aml_vcodec_ctx *ctx, int reset_mode)
 
 	v4l_dbg(ctx, V4L_DEBUG_CODEC_EXINFO,
 			"%s, reset_mode %d\n", __func__, reset_mode);
-	if (reset_mode == V4L_RESET_MODE_LIGHT)
-		return;
+
+	mutex_lock(&ctx->aux_infos.sei_lock);
 
 	for (count = 0; count < V4L_CAP_BUFF_MAX; count++) {
 		if ((ctx->aux_infos.bufs[count].sei_buf != NULL) &&
 			(ctx->aux_infos.bufs[count].sei_state == SEI_STATE_USED)) {
-			memset(ctx->aux_infos.bufs[count].sei_buf, 0, SEI_BUF_SIZE);
-			ctx->aux_infos.bufs[count].sei_state = SEI_STATE_FREE;
-			ctx->aux_infos.bufs[count].sei_size = 0;
+			if (reset_mode == V4L_RESET_MODE_LIGHT) {
+				ctx->aux_infos.bufs[count].sei_state = SEI_STATE_STALE;
+			} else {
+				memset(ctx->aux_infos.bufs[count].sei_buf, 0, SEI_BUF_SIZE);
+				ctx->aux_infos.bufs[count].sei_state = SEI_STATE_FREE;
+				ctx->aux_infos.bufs[count].sei_size = 0;
+
+				ctx->aux_infos.bufs[count].sei_seq++;
+			}
 		}
-		ctx->aux_infos.sei_index = 0;
 	}
+	if (reset_mode != V4L_RESET_MODE_LIGHT)
+		ctx->aux_infos.sei_index = 0;
+
+	mutex_unlock(&ctx->aux_infos.sei_lock);
 }
 
 void aml_unbind_hdr10p_buffer(struct aml_vcodec_ctx *ctx)

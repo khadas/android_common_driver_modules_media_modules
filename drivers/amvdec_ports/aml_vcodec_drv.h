@@ -22,6 +22,7 @@
 
 #include <linux/kref.h>
 #include <linux/ktime.h>
+#include <linux/mutex.h>
 #include <linux/platform_device.h>
 #include <linux/videodev2.h>
 #include <linux/kfifo.h>
@@ -789,7 +790,9 @@ struct aml_fb_map_table {
  * struct aux_data - record sei data and dv data
  * @sei_size:	sei data size.
  * @sei_buf:	sei data addr.
- * @sei_state:	sei buffer state. (0 free, 1 not used, 2 used)
+ * @sei_state: sei buffer state. (0 invalid, 1 alloc, 2 used, 3 free, 4 stale)
+ * @sei_seq: sei buffer generation, bumped on every bind to reject stale unbind.
+ * @bind_sn: sei buffer bind sequence number, for FIFO reclaim of stale slots.
  * @comp_buf:	stores comp data parsed from sei data.
  * @md_buf:	stores md data parsed from sei data.
  * @fgs_tbl_phy: store fgs table data
@@ -798,6 +801,8 @@ struct aux_data {
 	int		sei_size;
 	char*		sei_buf;
 	int		sei_state;
+	u32		sei_seq;
+	u32		bind_sn;
 	char*		comp_buf;
 	char*		md_buf;
 	char*		hdr10p_buf;
@@ -811,6 +816,8 @@ struct aux_data {
  * @hdr10p_index:	hdr10p data index.
  * @fgs_index		fgs data index.
  * @sei_need_free:	sei buffer need to free.
+ * @sei_bind_cnt:	sei buffer bind counter, for FIFO reclaim of stale slots.
+ * @sei_lock:		protects sei_state/sei_seq/bind_sn/sei_index/sei_bind_cnt.
  * @bufs:		stores aux data.
  * @alloc_buffer:	alloc aux buffer functions.
  * @free_buffer:	free aux buffer functions.
@@ -826,6 +833,8 @@ struct aux_info {
 	int	hdr10p_index;
 	int	fgs_index;
 	bool    sei_need_free;
+	u32     sei_bind_cnt;
+	struct mutex sei_lock;
 	struct aux_data bufs[V4L_CAP_BUFF_MAX];
 	void 	(*alloc_buffer)(struct aml_vcodec_ctx *ctx, int flag);
 	void 	(*free_buffer)(struct aml_vcodec_ctx *ctx, int flag);

@@ -183,6 +183,7 @@ static int fops_vcodec_open(struct file *file)
 
 	ctx->aux_infos.dv_index = 0;
 	ctx->aux_infos.sei_index = 0;
+	mutex_init(&ctx->aux_infos.sei_lock);
 	ctx->aux_infos.alloc_buffer = aml_alloc_buffer;
 	ctx->aux_infos.free_buffer = aml_free_buffer;
 	ctx->aux_infos.bind_sei_buffer = aml_bind_sei_buffer;
