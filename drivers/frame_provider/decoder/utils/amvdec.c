@@ -741,20 +741,40 @@ EXPORT_SYMBOL(amvdec_loadmc_ex);
 s32 amvdec_vdec_loadmc_ex(enum vformat_e type, const char *name,
 	struct vdec_s *vdec, char *def)
 {
+	int ret = -1;
+	if (is_mc_loaded(type, name, vdec_secure(vdec))) {
+		return 0;
+	}
+
 	if (fw_tee_enabled())
-		return optee_load_fw(type, name, vdec_secure(vdec) ? 1 : 0);
+		ret = optee_load_fw(type, name, vdec_secure(vdec) ? 1 : 0);
 	else
-		return am_loadmc_vdec_ex(vdec, name, def, &aml_loadmc_vdec);
+		ret = am_loadmc_vdec_ex(vdec, name, def, &aml_loadmc_vdec);
+
+	if (!ret) {
+		save_loaded_mc_info(type, name, vdec_secure(vdec));
+	}
+	return ret;
 }
 EXPORT_SYMBOL(amvdec_vdec_loadmc_ex);
 
 s32 amvdec_vdec_loadmc_buf_ex(enum vformat_e type, const char *name,
 	struct vdec_s *vdec, char *buf, int size)
 {
+	int ret = -1;
+	if (is_mc_loaded(type, name, vdec_secure(vdec))) {
+		return 0;
+	}
+
 	if (fw_tee_enabled())
-		return optee_load_fw(type, name, vdec_secure(vdec) ? 1 : 0);
+		ret = optee_load_fw(type, name, vdec_secure(vdec) ? 1 : 0);
 	else
-		return am_vdec_loadmc_buf_ex(vdec, buf, size, &amvdec_loadmc);
+		ret =  am_vdec_loadmc_buf_ex(vdec, buf, size, &amvdec_loadmc);
+
+	if (!ret) {
+		save_loaded_mc_info(type, name, vdec_secure(vdec));
+	}
+	return ret;
 }
 EXPORT_SYMBOL(amvdec_vdec_loadmc_buf_ex);
 
@@ -1009,34 +1029,51 @@ static s32 amhevc_back_loadmc(const u32 *p)
 
 s32 amhevc_loadmc_ex(struct vdec_s *vdec, const char *name, char *def)
 {
-	if (has_hevc_vdec())
+	int ret = -1;
+	if (is_mc_loaded(vdec->format, name, vdec_secure(vdec))) {
+		return 0;
+	}
+	if (has_hevc_vdec()) {
 		if (fw_tee_enabled()) {
-			return optee_load_fw(vdec->format, name, vdec_secure(vdec) ? 1 : 0);
+			ret = optee_load_fw(vdec->format, name, vdec_secure(vdec) ? 1 : 0);
 		} else {
 			if (name && strstr(name, "back") != NULL) {
-				return am_loadmc_ex(vdec->format, name, def, &amhevc_back_loadmc);
+				ret = am_loadmc_ex(vdec->format, name, def, &amhevc_back_loadmc);
 			} else
-				return am_loadmc_ex(vdec->format, name, def, &amhevc_loadmc);
+				ret = am_loadmc_ex(vdec->format, name, def, &amhevc_loadmc);
 		}
-	else
-		return -1;
+	}
+	if (!ret) {
+		save_loaded_mc_info(vdec->format, name, vdec_secure(vdec));
+	}
+	return ret;
 }
 EXPORT_SYMBOL(amhevc_loadmc_ex);
 
 s32 amhevc_vdec_loadmc_ex(enum vformat_e type, struct vdec_s *vdec,
 	const char *name, char *def)
 {
-	if (has_hevc_vdec())
+	int ret = -1;
+	if (is_mc_loaded(vdec->format, name, vdec_secure(vdec))) {
+		return 0;
+	}
+
+	if (has_hevc_vdec()) {
 		if (fw_tee_enabled())
-			return optee_load_fw(type, name, vdec_secure(vdec) ? 1 : 0);
+			ret = optee_load_fw(type, name, vdec_secure(vdec) ? 1 : 0);
 		else {
 			if (name && strstr(name, "back") != NULL) {
-				return am_vdec_loadmc_back_ex(vdec, name, def, &amhevc_back_loadmc);
+				ret = am_vdec_loadmc_back_ex(vdec, name, def, &amhevc_back_loadmc);
 			} else
-				return am_vdec_loadmc_ex(vdec, name, def, &amhevc_loadmc);
+				ret = am_vdec_loadmc_ex(vdec, name, def, &amhevc_loadmc);
 		}
-	else
-		return -1;
+	}
+
+	if (!ret) {
+		save_loaded_mc_info(vdec->format, name, vdec_secure(vdec));
+	}
+
+	return ret;
 }
 EXPORT_SYMBOL(amhevc_vdec_loadmc_ex);
 

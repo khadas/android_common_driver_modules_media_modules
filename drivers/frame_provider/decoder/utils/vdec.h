@@ -306,6 +306,19 @@ enum vdec_stuck_state {
 	VDEC_NO_YUV_BUF,
 };
 
+#define LOADED_MC_NAME_LEN 32
+struct loaded_mc_info_s {
+	char name[LOADED_MC_NAME_LEN];
+	enum vformat_e format;
+	bool is_secure;
+};
+
+bool is_mc_loaded(int format, const char* name, bool is_secure);
+void save_loaded_mc_info(int format, const char* name, bool is_secure);
+void vdec_set_hevc_swap_addr(ulong addr);
+ulong vdec_get_hevc_swap_addr(void);
+bool is_ucode_change(void);
+
 extern s32 vdec_request_threaded_irq(enum vdec_irq_num num,
 			irq_handler_t handler,
 			irq_handler_t thread_fn,
