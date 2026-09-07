@@ -1703,6 +1703,7 @@ ddk_module(
     ]),
 
     hdrs = [
+        "//driver_modules/media_modules:media_headers",
         "//driver_modules/media_modules:ddk_extra_cflag",
     ],
     local_defines = [

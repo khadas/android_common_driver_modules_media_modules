@@ -15,7 +15,7 @@
 #include <trace/events/meson_atrace.h>
 #include "media_sync_core.h"
 #include "media_sync_policy.h"
-#include "../../../drivers/common/media_utils/media_utils.h"
+#include "../../common/media_utils/media_utils.h"
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
 #include <linux/moduleparam.h>
 #include <linux/amlogic/gki_module.h>
