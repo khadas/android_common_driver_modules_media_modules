@@ -10738,6 +10738,15 @@ static void avbcd_hardware_decompress(struct vdec_s *vdec)
 		bitdepth,
 		hevc->stride);
 
+	if (!vdec_secure(hw_to_vdec(hevc)) && (vdec->avbc_info.avbc_y_addr)) {
+		void *y_vaddr_virt;
+		y_vaddr_virt = codec_mm_vmap(vdec->avbc_info.avbc_y_addr, hevc->stride * coded_height * 3 / 2);
+		if (y_vaddr_virt) {
+			codec_mm_dma_flush(y_vaddr_virt, hevc->stride * coded_height * 3 / 2, DMA_FROM_DEVICE);
+			codec_mm_unmap_phyaddr(y_vaddr_virt);
+		}
+	}
+
 	config_avbcd(hevc);
 
 	do_gettimeofday(&hevc->end);
