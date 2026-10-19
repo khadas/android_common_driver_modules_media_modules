@@ -3641,7 +3641,7 @@ static void dump_mem(u8 *addr) {
     }
 }
 
-static void *mc_addr;
+static void __iomem *mc_addr;
 static u32 mc_addr_map;
 #define MC_SIZE (4096 * 4)
 s32 jpegenc_loadmc(const char *p)
@@ -3649,14 +3649,10 @@ s32 jpegenc_loadmc(const char *p)
     ulong timeout;
     s32 ret = 0;
     //int i=0;
-    gfp_t gfp_flag = GFP_KERNEL;
-#ifdef CONFIG_64BIT
-    gfp_flag |= GFP_DMA32;
-#endif
 
-    /* use static memory*/
+    /* use static mempry*/
     if (mc_addr == NULL) {
-        mc_addr = (void *)__get_free_pages(gfp_flag, get_order(MC_SIZE));
+        mc_addr = kmalloc(MC_SIZE, GFP_KERNEL);
 
         if (!mc_addr) {
             jenc_pr(LOG_ERROR, "jpegenc loadmc iomap mc addr error.\n");
@@ -3688,7 +3684,7 @@ s32 jpegenc_loadmc(const char *p)
     WRITE_HREG(HCODEC_IMEM_DMA_COUNT, 0x1000);
 
     if ((get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T7) || (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_S5) || \
-        (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_A9) || (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_C5))
+        (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_A9))
         WRITE_HREG(HCODEC_IMEM_DMA_CTRL, (0x8000 | (0xf << 16))); // ucode test c is 0x8000 | (0xf << 16)
     else if ((get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T3) || (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T5M) || \
         (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T3X) || (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_S7D) || \
@@ -3712,10 +3708,6 @@ s32 jpegenc_loadmc(const char *p)
     }
 
     dma_unmap_single(&gJpegenc.this_pdev->dev, mc_addr_map, MC_SIZE, DMA_TO_DEVICE);
-    /* use static memory*/
-    //free_pages((unsigned long)mc_addr, get_order(MC_SIZE));
-    //mc_addr = NULL;
-
     return ret;
 }
 
@@ -3736,7 +3728,7 @@ static s32 jpegenc_poweron_ex(u32 clock)
     WRITE_VREG(DOS_MEM_PD_HCODEC, 0x0);
 
     if (get_cpu_major_id() >= AM_MESON_CPU_MAJOR_ID_T7) {
-        if ((get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_A9) || (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_C5)) {
+        if (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_A9) {
             pm_runtime_get_sync(gJpegenc.tahoe_pd);
             vdec_poweron(VDEC_HCODEC);
         } else {
@@ -3769,7 +3761,7 @@ static s32 jpegenc_poweroff_ex(void)
     WRITE_VREG_BITS(DOS_GCLK_EN0, 0, 12, 15);
 
     if (get_cpu_major_id() >= AM_MESON_CPU_MAJOR_ID_T7) {
-        if ((get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_A9) || (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_C5)) {
+        if (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_A9) {
             vdec_poweroff(VDEC_HCODEC);
             pm_runtime_put_sync(gJpegenc.tahoe_pd);
         } else {
@@ -3956,7 +3948,7 @@ void jpegenc_set_34bit(void)
         mfdin_addr_h = addr_h;
 
     if ((get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_T7)  || (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_S5) || \
-        (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_A9) || (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_C5)) {
+        (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_A9)) {
         //vlc--[7:6]  mfdin--[5:4]  lmem--[3:2]  imem---[1:0]
         jenc_pr(LOG_INFO, "jpegenc_set_34bit addr_h: 0x%x, mfdin_addr_h: 0x%x\n", addr_h, mfdin_addr_h);
         WRITE_VREG(HCODEC_ASSIST_AXIADDR_PREFIX, addr_h << 0 | addr_h << 2 | mfdin_addr_h << 4 | addr_h << 6);
@@ -5092,7 +5084,7 @@ static s32 jpegenc_probe(struct platform_device *pdev)
         mfdin_ambus_canv_conv = 1;
     }
 
-    if ((get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_A9) || (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_C5)) {
+    if (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_A9) {
         gJpegenc.tahoe_pd = dev_pm_domain_attach_by_name(&pdev->dev, "tahoe_pd");
         if (IS_ERR_OR_NULL(gJpegenc.tahoe_pd)) {
             ret = IS_ERR(gJpegenc.tahoe_pd) ? PTR_ERR(gJpegenc.tahoe_pd) : -ENODEV;
@@ -5272,8 +5264,7 @@ static KV_INT_TO_VOID jpegenc_remove(struct platform_device *pdev)
     if (get_cpu_major_id() >= AM_MESON_CPU_MAJOR_ID_C1)
         jpeg_enc_clk_put(&pdev->dev, &g_jpeg_enc_clks);
 
-    if ((get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_A9) || \
-        (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_C5)) {
+    if (get_cpu_major_id() == AM_MESON_CPU_MAJOR_ID_A9) {
         dev_pm_domain_detach(gJpegenc.tahoe_pd, true);
         dev_pm_domain_detach(gJpegenc.jpegenc_pd, true);
     }
