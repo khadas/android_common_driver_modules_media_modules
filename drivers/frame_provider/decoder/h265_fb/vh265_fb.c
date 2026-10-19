@@ -18108,11 +18108,7 @@ static void run(struct vdec_s *vdec, unsigned long mask,
 			vdec_schedule_work(&hevc->work);
 			return;
 		}
-		if (is_ucode_change()) {
-			vdec_set_hevc_swap_addr(READ_VREG(HEVC_STREAM_SWAP_BUFFER2));
-		} else {
-			WRITE_VREG(HEVC_STREAM_SWAP_BUFFER2, vdec_get_hevc_swap_addr());
-		}
+
 		if (fw_tee_enabled() && hevc->is_swap)
 			hevc->swap_addr = READ_VREG(HEVC_STREAM_SWAP_BUFFER2);
 #ifdef DETREFILL_ENABLE

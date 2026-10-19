@@ -231,8 +231,6 @@ static u32 force_max_one_mv_buffer_size;
 static u32 efficiency_mode = 1;
 static u32 debug_mask = 0xffffffff;
 
-static u32 early_alloc_mmu = 1;
-
 /* DOUBLE_WRITE_MODE is enabled only when NV21 8 bit output is needed */
 /* double_write_mode:
  *	0, no double write;
@@ -905,13 +903,6 @@ struct AV1HW_s {
 	int last_order_hint;
 	bool init_set_dw_flag;
 	u32 metadata_config_flag;
-	struct mutex free_mutex;
-	struct completion mmu_alloc_complete;
-	struct completion mmu_free_complete;
-	int mmu_alloced;
-	long has_used_4k_num;
-	struct aml_buf* aml_buf_bak;
-	struct aml_buf* pre_aml_buf;
 };
 static void av1_dump_state(struct vdec_s *vdec);
 
@@ -1094,13 +1085,11 @@ static int av1_print_cont(struct AV1HW_s *hw,
 	return 0;
 }
 
-static struct aml_buf *index_to_afbc_aml_buf(struct AV1HW_s *hw, int index);
-
 static void trigger_schedule(struct AV1HW_s *hw)
 {
 	struct aml_vcodec_ctx *ctx =
 		(struct aml_vcodec_ctx *)(hw->v4l2_ctx);
-	struct AV1_Common_s *const cm = &hw->common;
+
 	if (ctx->param_sets_from_ucode &&
 		!hw->v4l_params_parsed)
 		vdec_v4l_write_frame_sync(ctx);
@@ -1109,21 +1098,6 @@ static void trigger_schedule(struct AV1HW_s *hw)
 
 	if (hw->vdec_cb)
 		hw->vdec_cb(hw_to_vdec(hw), hw->vdec_cb_arg, CORE_MASK_HEVC);
-
-	if (early_alloc_mmu && hw->has_used_4k_num && cm->cur_fb_idx_mmu != INVALID_IDX) {
-		struct aml_buf *aml_buf = index_to_afbc_aml_buf(hw, cm->cur_fb_idx_mmu);
-		av1_print(hw, AV1_DEBUG_BUFMGR, "%s early free afbc_index %d dma 0x%lx\n",
-			__func__, aml_buf->fbc->index, aml_buf->planes[0].addr);
-		decoder_mmu_box_free_idx_tail(
-							aml_buf->fbc->mmu,
-							aml_buf->fbc->index,
-							hw->has_used_4k_num);
-		cm->cur_fb_idx_mmu = INVALID_IDX;
-		hw->has_used_4k_num = 0;
-		mutex_lock(&hw->free_mutex);
-		complete(&hw->mmu_free_complete);
-		mutex_unlock(&hw->free_mutex);
-	}
 }
 
 static void reset_process_time(struct AV1HW_s *hw)
@@ -1445,7 +1419,7 @@ int av1_alloc_mmu(
 				is_bit_depth_10);
 	if (cur_mmu_4k_number < 0)
 		return -1;
-	// ATRACE_COUNTER(hw->trace.decode_header_memory_time_name, TRACE_HEADER_MEMORY_START);
+	ATRACE_COUNTER(hw->trace.decode_header_memory_time_name, TRACE_HEADER_MEMORY_START);
 
 	aml_buf = index_to_afbc_aml_buf(hw, cur_buf_idx);
 
@@ -1460,7 +1434,7 @@ int av1_alloc_mmu(
 	av1_print(hw, AV1_DEBUG_BUFMGR, "%s afbc_index %d dma 0x%lx\n",
 			__func__, aml_buf->fbc->index, aml_buf->planes[0].addr);
 
-	// ATRACE_COUNTER(hw->trace.decode_header_memory_time_name, TRACE_HEADER_MEMORY_END);
+	ATRACE_COUNTER(hw->trace.decode_header_memory_time_name, TRACE_HEADER_MEMORY_END);
 	return ret;
 }
 
@@ -2034,14 +2008,13 @@ static int get_free_buf_count(struct AV1HW_s *hw)
 
 		if (!hw->aml_buf && !aml_buf_empty(&ctx->bm)) {
 			hw->aml_buf = aml_buf_get(&ctx->bm, BUF_USER_DEC, false);
-			hw->aml_buf_bak = hw->aml_buf;
 			if (!hw->aml_buf) {
 				return false;
 			}
 			hw->aml_buf->task->attach(hw->aml_buf->task, &task_dec_ops, hw_to_vdec(hw));
 			hw->aml_buf->state = FB_ST_DECODER;
 		}
-		hw->aml_buf_bak = hw->aml_buf;
+
 		if (hw->aml_buf) {
 			free_count++;
 			av1_print(hw,
@@ -8612,21 +8585,12 @@ int av1_continue_decoding(struct AV1HW_s *hw, int obu_type)
 					hw->m_BUF[cm->cur_frame->buf.index].v4l_ref_buf_addr);
 				ret = -1;
 			} else {
-				ATRACE_COUNTER(hw->trace.decode_header_memory_time_name, TRACE_HEADER_MEMORY_START);
-				if (early_alloc_mmu) {
-					// wait until mmu alloced
-					wait_for_completion(&hw->mmu_alloc_complete);
-					ret = hw->mmu_alloced;
-				} else {
-					hw->mmu_alloced = -1;
-					ret = av1_alloc_mmu(hw,
-					cm->cur_fb_idx_mmu,
-					cur_pic_config->y_crop_width,
-					cur_pic_config->y_crop_height,
-					hw->aom_param.p.bit_depth,
-					hw->frame_mmu_map_addr);
-				}
-				ATRACE_COUNTER(hw->trace.decode_header_memory_time_name, TRACE_HEADER_MEMORY_END);
+				ret = av1_alloc_mmu(hw,
+				cm->cur_fb_idx_mmu,
+				cur_pic_config->y_crop_width,
+				cur_pic_config->y_crop_height,
+				hw->aom_param.p.bit_depth,
+				hw->frame_mmu_map_addr);
 				if (ret < 0) {
 					av1_err(hw, 0, "can't alloc need mmu1,idx %d ret =%d\n",
 						cm->cur_frame->buf.index, ret);
@@ -9934,27 +9898,24 @@ static irqreturn_t vav1_isr_thread_fn(int irq, void *data)
 				(get_cpu_major_id() >= AM_MESON_CPU_MAJOR_ID_GXL) &&
 				(get_double_write_mode(hw) != 0x10) &&
 				(debug & AOM_DEBUG_DIS_RECYCLE_MMU_TAIL) == 0) {
-				hw->has_used_4k_num = (READ_VREG(HEVC_SAO_MMU_STATUS) >> 16);
+				long used_4k_num = (READ_VREG(HEVC_SAO_MMU_STATUS) >> 16);
 
 				if ((cm->cur_frame != NULL) && (cm->cur_fb_idx_mmu != INVALID_IDX)) {
 					struct aml_buf *aml_buf = index_to_afbc_aml_buf(hw, cm->cur_fb_idx_mmu);
 					hevc_mmu_dma_check(hw_to_vdec(hw));
 
 					av1_print(hw, AOM_DEBUG_HW_MORE, "mmu free tail, index %d used_num 0x%x\n",
-						cm->cur_fb_idx_mmu, hw->has_used_4k_num);
+						cm->cur_fb_idx_mmu, used_4k_num);
 
-					ctx->cal_compress_buff_info(hw->has_used_4k_num, ctx);
-					if (!early_alloc_mmu) {
-						decoder_mmu_box_free_idx_tail(
-								aml_buf->fbc->mmu,
-								aml_buf->fbc->index,
-								hw->has_used_4k_num);
-					} else {
-						hw->pre_aml_buf = aml_buf;
-					}
+					ctx->cal_compress_buff_info(used_4k_num, ctx);
+
+					decoder_mmu_box_free_idx_tail(
+							aml_buf->fbc->mmu,
+							aml_buf->fbc->index,
+							used_4k_num);
 #ifdef AOM_AV1_MMU_DW
 					if (get_double_write_mode(hw) & 0x20) {
-						long used_4k_num =
+						used_4k_num =
 							(READ_VREG(HEVC_SAO_MMU_STATUS2) >> 16);
 						decoder_mmu_box_free_idx_tail(
 							aml_buf->fbc->mmu_dw,
@@ -9964,8 +9925,7 @@ static irqreturn_t vav1_isr_thread_fn(int irq, void *data)
 							aml_buf->fbc->index, used_4k_num);
 					}
 #endif
-					if (!early_alloc_mmu)
-						cm->cur_fb_idx_mmu = INVALID_IDX;
+					cm->cur_fb_idx_mmu = INVALID_IDX;
 				}
 			}
 
@@ -12055,7 +12015,7 @@ static void run_front(struct vdec_s *vdec)
 	struct aml_vcodec_ctx *ctx =
 		(struct aml_vcodec_ctx *)(hw->v4l2_ctx);
 	int ret, size;
-	hw->aml_buf_bak = hw->aml_buf;
+
 	run_count[hw->index]++;
 	hevc_reset_core(vdec);
 
@@ -12259,32 +12219,9 @@ static void run_front(struct vdec_s *vdec)
 	mod_timer(&hw->timer, jiffies);
 	hw->stat |= STAT_TIMER_ARM;
 	hw->stat |= STAT_ISR_REG;
-	reinit_completion(&hw->mmu_alloc_complete);
 	amhevc_start();
 	vdec_profile(hw_to_vdec(hw), VDEC_PROFILE_DECODER_START, CORE_MASK_HEVC);
 	hw->stat |= STAT_VDEC_RUN;
-	ATRACE_COUNTER(hw->trace.decode_time_name, DECODER_RUN_END);
-
-	if (early_alloc_mmu && hw->aml_buf_bak && hw->aml_buf_bak->fbc) {
-		if (hw->aml_buf_bak == hw->pre_aml_buf) {
-			wait_for_completion(&hw->mmu_free_complete);
-		} else {
-			mutex_lock(&hw->free_mutex);
-			reinit_completion(&hw->mmu_free_complete);
-			mutex_unlock(&hw->free_mutex);
-		}
-
-		hw->mmu_alloced = decoder_mmu_box_alloc_idx(
-				hw->aml_buf_bak->fbc->mmu,
-				hw->aml_buf_bak->fbc->index,
-				hw->aml_buf_bak->fbc->frame_size,
-				hw->frame_mmu_map_addr);
-
-		av1_print(hw, AV1_DEBUG_BUFMGR, "%s early alloc afbc_index %d dma 0x%lx\n",
-			__func__, hw->aml_buf_bak->fbc->index, hw->aml_buf_bak->planes[0].addr);
-
-		complete(&hw->mmu_alloc_complete);
-	}
 }
 
 static void run(struct vdec_s *vdec, unsigned long mask,
@@ -12316,7 +12253,7 @@ static void run(struct vdec_s *vdec, unsigned long mask,
 	hw->vdec_cb = callback;
 	hw->one_package_frame_cnt = 0;
 	run_front(vdec);
-	// ATRACE_COUNTER(hw->trace.decode_time_name, DECODER_RUN_END);
+	ATRACE_COUNTER(hw->trace.decode_time_name, DECODER_RUN_END);
 }
 
 static void  av1_decode_ctx_reset(struct AV1HW_s *hw)
@@ -12404,11 +12341,8 @@ static void reset(struct vdec_s *vdec)
 		vdec_ge2d_destroy(hw->ge2d);
 		hw->ge2d = NULL;
 	}
-	hw->mmu_alloced = -1;
-	hw->has_used_4k_num = 0;
-	hw->aml_buf_bak = NULL;
-	hw->pre_aml_buf = NULL;
-	av1_print(hw, 0, "%s\r\n", __func__);
+
+	av1_print(hw, 0, "%s\n", __func__);
 }
 
 static irqreturn_t av1_irq_cb(struct vdec_s *vdec, int irq)
@@ -12697,9 +12631,6 @@ static int ammvdec_av1_probe(struct platform_device *pdev)
 	hw->video_signal_type = 0;
 	hw->m_ins_flag = 1;
 
-	hw->mmu_alloced = -1;
-	hw->has_used_4k_num = 0;
-	hw->pre_aml_buf = NULL;
 	film_grain_task_create(hw);
 
 	if (pdata->sys_info) {
@@ -13045,7 +12976,7 @@ static int ammvdec_av1_probe(struct platform_device *pdev)
 	hw->cma_dev = pdata->cma_dev;
 
 	mutex_init(&hw->fence_mutex);
-	mutex_init(&hw->free_mutex);
+
 	if (hw->enable_fence) {
 		pdata->sync = vdec_sync_get();
 		if (!pdata->sync) {
@@ -13073,8 +13004,7 @@ static int ammvdec_av1_probe(struct platform_device *pdev)
 		pdata->dec_status = NULL;
 		return -ENODEV;
 	}
-	init_completion(&hw->mmu_alloc_complete);
-	init_completion(&hw->mmu_free_complete);
+
 #ifdef AUX_DATA_CRC
 	vdec_aux_data_check_init(pdata);
 #endif
@@ -13340,7 +13270,6 @@ static struct param_entry amvdec_av1_v4l_params[] = {
 	PARAM_UINT(use_sfgs),
 	PARAM_UINT(use_lmem_cp_fg),
 #endif
-	PARAM_UINT(early_alloc_mmu),
 	{ /* sentinel */ }
 };
 module_param_cb(params, &key_value_param_ops, &amvdec_av1_v4l_params, 0644);
@@ -13552,9 +13481,6 @@ MODULE_PARM_DESC(v4l_bitstream_id_enable, "\n v4l_bitstream_id_enable\n");
 
 MEDIA_PARAM(enable_single_slice, uint, 0664);
 MODULE_PARM_DESC(enable_single_slice, "\n  enable_single_slice\n");
-
-MEDIA_PARAM(early_alloc_mmu, uint, 0664);
-MODULE_PARM_DESC(early_alloc_mmu, "\n  early_alloc_mmu\n");
 
 MEDIA_PARAM(force_config_fence, uint, 0664);
 MODULE_PARM_DESC(force_config_fence, "\n force enable fence\n");

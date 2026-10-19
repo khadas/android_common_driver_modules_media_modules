@@ -191,7 +191,6 @@ static int one_pack_multi_f_set_align_size = 0;
 #define FRAME_BASE_PATH_DI_V4LVIDEO_2 (31)
 
 static u32 debug = VDEC_DBG_ALWAYS_LOAD_FW;
-static u32 mc_lazy_load = 1;
 
 static bool use_t5d_driver = false;
 void use_t5d_driver_set(bool value)
@@ -276,7 +275,7 @@ static int mmu_copy_dynamic_alloc_buffer = 0;
 static bool is_vdec_dual_core_mode(struct vdec_s *vdec);
 
 static bool is_post_task_busy(struct vdec_s *vdec);
-static void clear_mc_loaded_info(void);
+
 st_userdata userdata;
 
 struct am_reg {
@@ -345,9 +344,6 @@ struct vdec_core_s {
 	int max_priority;
 	u32 play_cnt;
 	u32 avbcd_cnt;
-	ulong hevc_mc_swap_addr;
-	bool ucode_loaded;
-	struct loaded_mc_info_s load_mc[2];
 };
 
 struct prefix_s {
@@ -5133,7 +5129,6 @@ void vdec_release(struct vdec_s *vdec)
 		vdec_set_vf_dur(0);
 		vdec_set_mmu_copy_flag(false);
 		vdec_core->enable_sched_priority = false;
-		clear_mc_loaded_info();
 	}
 
 	platform_device_unregister(vdec->dev);
@@ -8969,7 +8964,7 @@ static int vdec_probe(struct platform_device *pdev)
 	}
 
 	axi_monitor_start("dmc_mon_res");
-	clear_mc_loaded_info();
+
 	return 0;
 }
 
@@ -9676,109 +9671,6 @@ void vdec_recycle_fence_vf(struct vdec_fence_vf_t *fence_vf_s)
 }
 EXPORT_SYMBOL(vdec_recycle_fence_vf);
 
-bool is_mc_loaded(int format, const char* name, bool is_secure)
-{
-	int check_slot = 0;
-
-	if (!mc_lazy_load) {
-		clear_mc_loaded_info();
-		return false;
-	}
-	if (!name) {
-		switch (format)
-		{
-		case VFORMAT_AVS2:
-			name = "VFORMAT_AVS2";
-			break;
-		case VFORMAT_VP9:
-			name = "VFORMAT_VP9";
-			break;
-		case VFORMAT_HEVC:
-		case VFORMAT_AVBCD:
-			name = "VFORMAT_HEVC";
-			break;
-		default:
-			break;
-		}
-	}
-	if (strstr(name, "back") != NULL) {
-		check_slot = 1; // check slot 1(back) mc loaed;
-	} else if (!is_vdec_hevc_combine() && format == VFORMAT_H264 && strcmp(name, "mh264_mmu")) {
-		check_slot = 1;// check slot 1(mh264_mmu) mc loaed;
-	}
-	vdec_core->ucode_loaded =   !strcmp(vdec_core->load_mc[check_slot].name, name)
-				&& vdec_core->load_mc[check_slot].format == format
-				&&  vdec_core->load_mc[check_slot].is_secure == is_secure;
-	return vdec_core->ucode_loaded;
-}
-EXPORT_SYMBOL(is_mc_loaded);
-
-bool is_ucode_change(void)
-{
-	return !vdec_core->ucode_loaded;
-}
-EXPORT_SYMBOL(is_ucode_change);
-ulong vdec_get_hevc_swap_addr(void)
-{
-	return vdec_core->hevc_mc_swap_addr;
-}
-EXPORT_SYMBOL(vdec_get_hevc_swap_addr);
-
-void vdec_set_hevc_swap_addr(ulong addr)
-{
-	vdec_core->hevc_mc_swap_addr = addr;
-}
-EXPORT_SYMBOL(vdec_set_hevc_swap_addr);
-
-void clear_mc_loaded_info(void)
-{
-	int i = 0;
-	for (i = 0; i < 2; ++i) {
-		vdec_core->load_mc[i].name[0] = '\0';
-		vdec_core->load_mc[i].format = VFORMAT_MAX;
-		vdec_core->load_mc[i].is_secure = false;
-	}
-	vdec_core->hevc_mc_swap_addr = 0;
-	vdec_core->ucode_loaded = false;
-}
-
-void save_loaded_mc_info(int format, const char* name, bool is_secure)
-{
-	int cur_slot = 0;
-
-	if (!mc_lazy_load) {
-		return;
-	}
-
-	if (format != vdec_core->load_mc[0].format) {
-		clear_mc_loaded_info();
-	}
-	if (!name) {
-		switch (format)
-		{
-		case VFORMAT_AVS2:
-			name = "VFORMAT_AVS2";
-			break;
-		case VFORMAT_VP9:
-			name = "VFORMAT_VP9";
-			break;
-		case VFORMAT_HEVC:
-		case VFORMAT_AVBCD:
-			name = "VFORMAT_HEVC";
-			break;
-		default:
-			break;
-		}
-	}
-	if (strstr(name, "back") != NULL) {
-		cur_slot = 1;
-	} else if (!is_vdec_hevc_combine() && format == VFORMAT_H264 && !strcmp(name, "mh264_mmu")) {
-		cur_slot = 1;
-	}
-	vdec_core->load_mc[cur_slot].format = format;
-	strncpy(vdec_core->load_mc[cur_slot].name, name, LOADED_MC_NAME_LEN - 1);
-}
-EXPORT_SYMBOL(save_loaded_mc_info);
 
 RESERVEDMEM_OF_DECLARE(vdec, "amlogic, vdec-memory", vdec_mem_setup);
 /*
@@ -9838,12 +9730,11 @@ static struct param_entry decoder_common_params[] = {
 	PARAM_INT(vdec_ge2d_debug),
 	PARAM_UINT(iframe_size_threshold),
 	PARAM_UINT(enable_scatter_input_feature),
-	PARAM_UINT(mc_lazy_load),
 	{ /* sentinel */ }
 };
 module_param_cb(params, &key_value_param_ops, &decoder_common_params, 0644);
 #endif
-MEDIA_PARAM(mc_lazy_load, uint, 0664);
+
 MEDIA_PARAM(debug, uint, 0664);
 MEDIA_PARAM(debug_trace_num, uint, 0664);
 MEDIA_PARAM(hevc_max_reset_count, int, 0664);
